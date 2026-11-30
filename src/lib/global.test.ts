@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { currencyForCountry, guessCountry } from "@/config/countries";
+import { getProduct } from "@/lib/catalog";
+import { currentShift, zonedTimeToInstant } from "./hours";
+import { buildOrderMessage, cartTotalCents } from "./order-message";
+import { resolveRoute } from "./routing";
+import { absoluteUrl, productLd } from "./seo";
+import { buildSitemap } from "./sitemap";
+import { getCategory } from "./catalog";
+
+describe("country & currency detection", () => {
+  it("trusts the device time zone over an en-US browser language", () => {
+    expect(guessCountry(["en-US", "en"], "Asia/Kolkata")).toBe("IN");
+  });
+  it("falls back to the language region, then to null", () => {
+    expect(guessCountry(["en-GB"], "Pacific/Fiji")).toBe("GB");
+    expect(guessCountry(["en"], "Pacific/Fiji")).toBeNull();
+  });
+  it("maps countries to display currencies, USD when unlisted", () => {
+    expect(currencyForCountry("DE")).toBe("EUR");
+    expect(currencyForCountry("IN")).toBe("INR");
+    expect(currencyForCountry("KE")).toBe("USD");
+  });
+});
+
+describe("support hours", () => {
+  const hours = { timeZone: "Asia/Kolkata", open: "09:00", close: "23:59" };
+  it("converts a wall-clock time in a zone to the right instant", () => {
+    expect(zonedTimeToInstant(2026, 11, 17, "09:00", "Asia/Kolkata").toISOString()).toBe("2026-11-17T03:30:00.000Z");
+  });
+  it("knows when the team is open", () => {
+    expect(currentShift(new Date("2026-11-17T06:00:00Z"), hours).isOpen).toBe(true);
+    expect(currentShift(new Date("2026-11-17T20:00:00Z"), hours).isOpen).toBe(false);
+  });
+});
+
+describe("order message", () => {
+  const lines = [
+    { product: { slug: "youtube-premium", title: "YouTube Premium" }, plan: { id: "ytp-12", label: "12 months", priceCents: 4499, inStock: true }, qty: 2 },
+  ];
+  it("totals in integer cents", () => {
+    expect(cartTotalCents(lines)).toBe(8998);
+  });
+  it("includes plan ids for server-side re-pricing and the customer's details", () => {
+    const msg = buildOrderMessage(lines, { name: "Asha", email: "asha@example.com", country: "India" }, "₹7,603");
+    expect(msg).toContain("[ytp-12]");
+    expect(msg).toContain("Total: $89.98 USD (≈ ₹7,603)");
+    expect(msg).toContain("Country: India");
+    expect(msg).not.toMatch(/password/i);
+  });
+});
+
+describe("routing", () => {
+  it("accepts real dynamic pages and static ones", () => {
+    for (const p of ["/", "/shop", "/category/music", "/product/spotify-premium", "/policies/refunds"]) expect(resolveRoute(p)).toEqual({ kind: "ok" });
+  });
+  it("404s unknown slugs and deep paths", () => {
+    for (const p of ["/category/nope", "/product/nope", "/policies/nope", "/product/spotify-premium/extra", "/product"]) expect(resolveRoute(p)).toEqual({ kind: "not_found" });
+  });
+  it("redirects renamed slugs and trailing slashes", () => {
+    expect(resolveRoute("/product/youtube-premium-music")).toEqual({ kind: "redirect", location: "/product/youtube-premium" });
+    expect(resolveRoute("/shop/")).toEqual({ kind: "redirect", location: "/shop" });
+  });
+});
+
+describe("SEO", () => {
+  it("structured data reflects real prices and has no ratings", async () => {
+    const yt = (await getProduct("youtube-premium"))!;
+    const ld = productLd(yt, (await getCategory("streaming"))!) as { offers: Record<string, unknown> };
+    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: "4.99", highPrice: "44.99", offerCount: 4 });
+    expect(ld).not.toHaveProperty("aggregateRating");
+  });
+
+  it("sitemap lists products and categories but no cart, search or draft policies", async () => {
+    const urls = (await buildSitemap()).map((e) => e.url);
+    expect(urls).toContain(absoluteUrl("/product/youtube-premium"));
+    expect(urls).toContain(absoluteUrl("/category/streaming"));
+    expect(urls.some((u) => u.includes("/cart") || u.includes("?") || u.includes("/policies/"))).toBe(false);
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+});
+
+describe("country names", () => {
+  it("has a fixed name for every selectable country", async () => {
+    const { COUNTRIES, countryName } = await import("@/config/countries");
+    for (const c of COUNTRIES) expect(countryName(c)).not.toBe(c);
+  });
+});

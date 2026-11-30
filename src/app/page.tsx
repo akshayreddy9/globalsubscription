@@ -1,0 +1,302 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ProductGrid } from "@/components/product-card";
+import { CountryChecker, Price, SupportStatus } from "@/components/prefs";
+import { SearchForm } from "@/components/site-chrome";
+import { FaqList, Icon, JsonLd, ProductArt, SectionHeading, type IconName } from "@/components/ui";
+import { CURRENCIES } from "@/config/currencies";
+import { site } from "@/config/site";
+import { bestSaving, cheapestPlan, filterAndSort, listCategories, listProducts, type Product } from "@/lib/catalog";
+import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
+import { homeFaqs } from "@/lib/content";
+import { organizationLd, paths, websiteLd } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: { absolute: `Premium Subscriptions at Fair Prices, Worldwide | ${site.name}` },
+  description: "YouTube Premium, Spotify, Netflix, Google AI Pro, Microsoft 365 and more — activated on your own account, priced in your currency, delivered in minutes.",
+  alternates: { canonical: "/" },
+};
+
+export default async function HomePage() {
+  const [all, categories] = await Promise.all([listProducts(), listCategories()]);
+  const sorted = filterAndSort(all);
+  const featured = sorted.filter((p) => p.featured).slice(0, 8);
+  const heroCards = featured.slice(0, 4);
+  const topSaving = Math.max(0, ...all.map((p) => bestSaving(p) ?? 0));
+  const brands = [...new Set(all.map((p) => p.brand))];
+
+  return (
+    <>
+      <JsonLd data={organizationLd()} />
+      <JsonLd data={websiteLd()} />
+
+      {/* Hero */}
+      <section className="relative isolate overflow-hidden">
+        <div aria-hidden className="absolute -top-48 -left-32 -z-10 size-[38rem] rounded-full bg-lime/15 blur-[120px]" />
+        <div aria-hidden className="absolute top-20 -right-40 -z-10 size-[34rem] rounded-full bg-[#7c5cff]/20 blur-[120px]" />
+        <div aria-hidden className="absolute inset-0 -z-10 [background-image:linear-gradient(var(--color-edge)_1px,transparent_1px),linear-gradient(90deg,var(--color-edge)_1px,transparent_1px)] [background-size:56px_56px] opacity-30 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
+        <div className="container-x grid items-center gap-14 pt-14 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
+          <div>
+            <p className="chip mb-7 border-lime/30 bg-lime/10 text-lime">
+              <Icon name="globe" className="size-3.5" /> One store · every country · your currency
+            </p>
+            <h1 className="text-[2.6rem] leading-[1.02] font-bold sm:text-6xl lg:text-[4.25rem]">
+              Premium subscriptions.
+              <br />
+              <span className="bg-gradient-to-r from-lime via-[#e6ff9a] to-sky bg-clip-text text-transparent">Fair prices.</span>
+              <br />
+              Anywhere.
+            </h1>
+            <p className="mt-7 max-w-xl text-lg leading-relaxed text-fg-2">
+              YouTube Premium, Spotify, Google AI Pro, Microsoft 365 and more — activated on <strong className="text-fg">your own account</strong>, with prices shown in your currency and delivery in minutes.
+            </p>
+            <div className="mt-9 max-w-xl">
+              <SearchForm size="lg" />
+            </div>
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-fg-2">
+              {[
+                ["key", "Your own account"],
+                ["bolt", "Delivery in minutes"],
+                ["refresh", "Full-term warranty"],
+              ].map(([icon, text]) => (
+                <span key={text} className="inline-flex items-center gap-2">
+                  <Icon name={icon as IconName} className="size-4 text-lime" />
+                  {text}
+                </span>
+              ))}
+            </div>
+          </div>
+          <HeroStack products={heroCards} />
+        </div>
+      </section>
+
+      {/* Brand marquee */}
+      <section aria-label="Services we offer" className="border-y border-edge bg-panel/50 py-5">
+        <div className="overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]">
+          <ul className="flex w-max animate-marquee gap-12 pr-12 font-display text-xl font-semibold text-fg-3 hover:[animation-play-state:paused]">
+            {[...brands, ...brands].map((b, i) => (
+              <li key={`${b}-${i}`} aria-hidden={i >= brands.length} className="flex items-center gap-12 whitespace-nowrap">
+                {b}
+                <span className="text-lime">✦</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Stats — derived from the catalog and settings, not marketing claims */}
+      <section aria-label="At a glance" className="container-x pt-16">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] border border-edge bg-edge lg:grid-cols-4">
+          {[
+            { k: "Premium services", v: String(all.length) },
+            { k: "Save up to", v: topSaving ? `${topSaving}%` : "—", note: "vs official US price" },
+            { k: "Typical delivery", v: "15 min", note: "during team hours" },
+            { k: "Currencies shown", v: String(CURRENCIES.length) },
+          ].map((s) => (
+            <div key={s.k} className="bg-panel p-6">
+              <dt className="text-sm text-fg-3">{s.k}</dt>
+              <dd className="mt-2 font-display text-3xl font-bold text-fg">{s.v}</dd>
+              {s.note && <dd className="mt-1 text-xs text-fg-3">{s.note}</dd>}
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* Categories */}
+      <section aria-labelledby="cats" className="container-x pt-24">
+        <SectionHeading id="cats" eyebrow="Browse" title="Shop by category" />
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {categories.map((c) => {
+            const items = all.filter((p) => p.category === c.slug);
+            return (
+              <li key={c.slug}>
+                <Link href={paths.category(c.slug)} className="group relative flex h-full min-h-48 flex-col justify-between overflow-hidden rounded-[var(--radius-card)] border border-edge bg-panel p-5 transition hover:border-edge-2">
+                  <div aria-hidden className="absolute -top-16 -right-16 size-40 rounded-full opacity-25 blur-2xl transition group-hover:opacity-45" style={{ background: c.hue }} />
+                  <span className="font-mono text-xs font-semibold" style={{ color: c.hue }}>
+                    {String(items.length).padStart(2, "0")} services
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-semibold">{c.name}</h3>
+                    <p className="mt-1 text-sm text-fg-2">{c.blurb}</p>
+                    <p className="mt-4 truncate text-xs text-fg-3">{items.map((p) => p.brand).join(" · ")}</p>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* Featured */}
+      <section aria-labelledby="featured" className="container-x pt-24">
+        <SectionHeading
+          id="featured"
+          eyebrow="Featured"
+          title="Most-wanted subscriptions"
+          action={
+            <Link href={paths.shop()} className="btn btn-ghost">
+              View all <Icon name="arrow" className="size-4" />
+            </Link>
+          }
+        />
+        <ProductGrid products={featured} />
+      </section>
+
+      {/* How it works */}
+      <section aria-labelledby="how" className="container-x pt-28">
+        <SectionHeading id="how" eyebrow="How it works" title="From cart to activated in four steps" />
+        <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {(
+            [
+              ["search", "Pick a plan", "Choose the service and duration. See the price per month and where it works before you decide."],
+              ["chat", "Send your order", "Checkout sends your order to our team by WhatsApp, Telegram or email — whichever you prefer."],
+              ["lock", "Pay securely", "We confirm availability and send a secure payment link. Nothing is charged before you see the total."],
+              ["bolt", "Activate", "Get your activation link, code or key and apply it to your own account in a few clicks."],
+            ] as [IconName, string, string][]
+          ).map(([icon, title, body], i) => (
+            <li key={title} className="card relative p-6">
+              <span className="absolute top-6 right-6 font-mono text-xs text-fg-3">0{i + 1}</span>
+              <span className="grid size-11 place-items-center rounded-xl bg-lime/10 text-lime">
+                <Icon name={icon} />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-fg-2">{body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Worldwide */}
+      <section aria-labelledby="world" className="container-x pt-28">
+        <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
+          <div>
+            <p className="eyebrow mb-3">Built for every country</p>
+            <h2 id="world" className="text-3xl font-semibold sm:text-4xl">
+              One store for the whole world.
+            </h2>
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg-2">Prices in your currency, team hours in your time zone, and a clear answer on whether each service works where you live — before you pay a cent.</p>
+            <ul className="mt-8 space-y-4">
+              {[
+                ["globe", "Availability checked for your country on every product"],
+                ["clock", "Delivery hours shown in your local time"],
+                ["sparkle", `Prices shown in ${CURRENCIES.length} currencies, charged in USD`],
+              ].map(([icon, text]) => (
+                <li key={text} className="flex items-center gap-3">
+                  <span className="grid size-9 place-items-center rounded-full bg-panel-2 text-lime">
+                    <Icon name={icon as IconName} className="size-4" />
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
+            <div className="card mt-8 inline-block px-5 py-4">
+              <SupportStatus variant="card" />
+            </div>
+          </div>
+          <CountryChecker products={all.map((p) => ({ slug: p.slug, title: p.title, availability: p.availability }))} />
+        </div>
+      </section>
+
+      {/* Comparison */}
+      <section aria-labelledby="compare" className="container-x pt-28">
+        <SectionHeading id="compare" eyebrow="Why us" title="Cheap shouldn't mean sketchy" intro="How we compare with the typical discount-subscription site." />
+        <div className="overflow-hidden rounded-[var(--radius-card)] border border-edge">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-panel-2 text-xs tracking-wide text-fg-3 uppercase">
+              <tr>
+                <th scope="col" className="px-5 py-4 font-semibold"></th>
+                <th scope="col" className="px-5 py-4 font-semibold text-lime">{site.name}</th>
+                <th scope="col" className="px-5 py-4 font-semibold">Typical reseller</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-edge bg-panel">
+              {[
+                ["Account", "Your own account", "Shared logins or “private profiles”"],
+                ["Your password", "Never requested", "Often asked for at checkout"],
+                ["Plan pricing", "Every duration priced separately", "Same price for 3, 6 or 12 months"],
+                ["Discounts", "Measured against the official price", "Inflated “was” prices"],
+                ["Stock & urgency", "Real stock status only", "“Only 3 left!” counters"],
+                ["Currency & hours", "Your currency, your time zone", "USD only, one time zone"],
+                ["Refunds", "Written policy, full-term warranty", "Contradicting or missing"],
+              ].map(([k, us, them]) => (
+                <tr key={k}>
+                  <th scope="row" className="px-5 py-4 font-semibold text-fg-2">
+                    {k}
+                  </th>
+                  <td className="px-5 py-4">
+                    <span className="inline-flex items-center gap-2 text-fg">
+                      <Icon name="check" className="size-4 shrink-0 text-good" />
+                      {us}
+                    </span>
+                  </td>
+                  <td className="px-5 py-4 text-fg-3">
+                    <span className="inline-flex items-center gap-2">
+                      <Icon name="x" className="size-4 shrink-0 text-bad" />
+                      {them}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section aria-labelledby="faq" className="container-x grid gap-10 pt-28 lg:grid-cols-[1fr_1.6fr]">
+        <div>
+          <p className="eyebrow mb-3">FAQ</p>
+          <h2 id="faq" className="text-3xl font-semibold">
+            Questions, answered
+          </h2>
+          <p className="mt-4 text-fg-2">
+            Still unsure?{" "}
+            <Link href={paths.help()} className="font-semibold text-lime hover:underline">
+              Visit the help centre
+            </Link>{" "}
+            or message us.
+          </p>
+        </div>
+        <FaqList faqs={homeFaqs} />
+      </section>
+
+      {/* Contact CTA */}
+      <section className="container-x pt-28">
+        <div className="relative isolate overflow-hidden rounded-[28px] bg-lime px-6 py-12 text-lime-ink sm:px-12">
+          <div aria-hidden className="absolute -right-20 -bottom-24 -z-10 size-80 rounded-full bg-white/40 blur-3xl" />
+          <div className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
+            <div>
+              <h2 className="text-3xl font-bold sm:text-4xl">Not sure which plan fits?</h2>
+              <p className="mt-3 max-w-lg text-lg text-lime-ink/75">Message our team — we&apos;ll tell you honestly whether a service works for your account and country.</p>
+            </div>
+            <div className="flex flex-wrap gap-3 lg:justify-end">
+              {enabledChannels().map((c) => (
+                <a key={c} href={channelHref(c)} className="btn h-12 bg-lime-ink px-6 text-lime hover:bg-black" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+                  <Icon name={c === "email" ? "mail" : "chat"} className="size-4" />
+                  {channelLabels[c]}
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function HeroStack({ products }: { products: Product[] }) {
+  const placement = ["left-0 top-6 -rotate-6", "right-0 top-0 rotate-[5deg]", "left-6 bottom-0 rotate-[3deg]", "right-4 bottom-8 -rotate-3"];
+  return (
+    <div aria-hidden className="relative mx-auto h-[400px] w-full max-w-[460px] sm:h-[460px]">
+      {products.map((p, i) => (
+        <div key={p.id} className={`absolute w-[58%] ${placement[i]} rounded-[22px] border border-white/10 bg-panel/90 p-2 shadow-2xl shadow-black/60 backdrop-blur`}>
+          <ProductArt product={p} label={p.plans.at(-1)?.label} />
+          <div className="flex items-center justify-between px-2 pt-3 pb-1">
+            <span className="truncate text-sm font-semibold">{p.title}</span>
+            <Price cents={cheapestPlan(p).priceCents} className="font-mono text-sm text-lime" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

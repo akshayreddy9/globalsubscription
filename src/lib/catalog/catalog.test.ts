@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { bestSaving, cheapestPlan, filterAndSort, getProduct, isAvailableIn, listProducts, perMonthCents, savingPercent } from ".";
+import { categories, products } from "./seed";
+
+describe("catalog data integrity", () => {
+  const unique = (xs: string[]) => new Set(xs).size === xs.length;
+
+  it("has unique product ids, slugs and plan ids", () => {
+    expect(unique(products.map((p) => p.id))).toBe(true);
+    expect(unique(products.map((p) => p.slug))).toBe(true);
+    expect(unique(products.flatMap((p) => p.plans.map((pl) => pl.id)))).toBe(true);
+  });
+
+  it("references only existing categories and related products", () => {
+    const cats = new Set(categories.map((c) => c.slug));
+    const slugs = new Set(products.map((p) => p.slug));
+    for (const p of products) {
+      expect(cats.has(p.category)).toBe(true);
+      p.related.forEach((r) => expect(slugs.has(r)).toBe(true));
+    }
+  });
+
+  it("has at least one plan per product and stores prices as positive integer cents", () => {
+    for (const p of products) {
+      expect(p.plans.length).toBeGreaterThan(0);
+      for (const pl of p.plans) {
+        expect(Number.isInteger(pl.priceCents)).toBe(true);
+        expect(pl.priceCents).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("prices longer plans higher than shorter ones (no flat pricing across durations)", () => {
+    for (const p of products) {
+      const timed = p.plans.filter((pl) => pl.months).sort((a, b) => a.months! - b.months!);
+      for (let i = 1; i < timed.length; i++) expect(timed[i].priceCents).toBeGreaterThan(timed[i - 1].priceCents);
+    }
+  });
+
+  it("never asks for a password: no delivery copy mentions entering one", () => {
+    for (const p of products) {
+      const text = [...p.requirements, ...p.steps].join(" ").toLowerCase();
+      expect(text).not.toMatch(/(enter|send|share|give).{0,20}password/);
+    }
+  });
+});
+
+describe("pricing helpers", () => {
+  it("computes per-month price and savings against the official price", async () => {
+    const yt = (await getProduct("youtube-premium"))!;
+    const twelve = yt.plans.find((p) => p.months === 12)!;
+    expect(perMonthCents(twelve)).toBe(375);
+    expect(savingPercent(yt, twelve)).toBe(73);
+  });
+
+  it("claims no saving without an official price", async () => {
+    const nord = (await getProduct("nordvpn"))!;
+    expect(savingPercent(nord, nord.plans[0])).toBeUndefined();
+    expect(bestSaving(nord)).toBeUndefined();
+  });
+
+  it("uses the cheapest in-stock plan for 'from' prices", async () => {
+    const nf = (await getProduct("netflix-gift-card"))!;
+    expect(cheapestPlan(nf).id).toBe("nfx-25");
+  });
+});
+
+describe("availability", () => {
+  it("handles worldwide, except and only lists", () => {
+    expect(isAvailableIn({ kind: "worldwide" }, "IN")).toBe(true);
+    expect(isAvailableIn({ kind: "except", countries: ["CN"] }, "CN")).toBe(false);
+    expect(isAvailableIn({ kind: "except", countries: ["CN"] }, "IN")).toBe(true);
+    expect(isAvailableIn({ kind: "only", countries: ["US"] }, "IN")).toBe(false);
+  });
+});
+
+describe("filterAndSort", () => {
+  it("filters by category, method and stock", async () => {
+    const all = await listProducts();
+    expect(filterAndSort(all, { category: "ai-tools" }).map((p) => p.slug).sort()).toEqual(["google-ai-pro", "perplexity-pro"]);
+    expect(filterAndSort(all, { method: "manual" }).map((p) => p.slug)).toEqual(["bitdefender-total-security"]);
+    expect(filterAndSort(all, { inStockOnly: true }).length).toBe(all.length);
+  });
+
+  it("sorts by price and by biggest saving", async () => {
+    const all = await listProducts();
+    const asc = filterAndSort(all, { sort: "price-asc" }).map((p) => cheapestPlan(p).priceCents);
+    expect(asc).toEqual([...asc].sort((a, b) => a - b));
+    const savings = filterAndSort(all, { sort: "saving" }).map((p) => bestSaving(p) ?? 0);
+    expect(savings).toEqual([...savings].sort((a, b) => b - a));
+  });
+
+  it("matches every search term case-insensitively", async () => {
+    const all = await listProducts();
+    expect(filterAndSort(all, { query: "MICROSOFT family" }).map((p) => p.slug)).toEqual(["microsoft-365-family"]);
+    expect(filterAndSort(all, { query: "nonexistent" })).toEqual([]);
+  });
+});

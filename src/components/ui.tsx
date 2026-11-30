@@ -1,0 +1,151 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { Faq, Product } from "@/lib/catalog";
+
+/* Presentational building blocks shared across pages. Server-safe (no hooks). */
+
+const ICONS = {
+  shield: "M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Zm-3 9 2.2 2.2L15.5 10",
+  globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-9-9h18M12 3c2.3 2.5 3.5 5.5 3.5 9s-1.2 6.5-3.5 9c-2.3-2.5-3.5-5.5-3.5-9S9.7 5.5 12 3Z",
+  mail: "M3.5 6.5h17v11h-17v-11Zm0 0L12 13l8.5-6.5",
+  key: "M14.5 9.5a4 4 0 1 1-1.2-2.8M13.3 6.7 20 13.4V17h-3v-2h-2v-2h-2",
+  search: "m20 20-4.2-4.2M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z",
+  check: "m5 12.5 4.5 4.5L19 7.5",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13.5V12l3 2",
+  arrow: "M5 12h14m-5-5 5 5-5 5",
+  x: "m6 6 12 12M18 6 6 18",
+  cart: "M3 4h2l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2M9 20.5h.01M17 20.5h.01",
+  bolt: "M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z",
+  refresh: "M20 11a8 8 0 0 0-14.6-4.5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14.6 4.5L20 16m0 4v-4h-4",
+  chat: "M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5v-10Z",
+  box: "M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 0v18M4 7l8 4 8-4",
+  lock: "M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13V11Z",
+  sparkle: "M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M18 6l-2.5 2.5m-7 7L6 18",
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className = "size-5" }: { name: IconName; className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+export function Logo({ name }: { name: string }) {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <svg aria-hidden viewBox="0 0 32 32" className="size-8">
+        <rect width="32" height="32" rx="10" className="fill-lime" />
+        <circle cx="12.5" cy="16" r="5" fill="none" strokeWidth="2.8" className="stroke-lime-ink" />
+        <path d="M17.5 16H25m-3 0v3.5" fill="none" strokeWidth="2.8" strokeLinecap="round" className="stroke-lime-ink" />
+      </svg>
+      <span className="font-display text-lg font-semibold tracking-tight">{name}</span>
+    </span>
+  );
+}
+
+/** Poster-style product artwork built from brand colours and type — never third-party logos. */
+export function ProductArt({ product, size = "card", label }: { product: Product; size?: "card" | "hero" | "mini"; label?: string }) {
+  const { from, to, ink } = product.art;
+  const dims = {
+    mini: "size-14 rounded-xl text-[10px]",
+    card: "aspect-[16/10] rounded-[14px] text-base sm:text-lg",
+    hero: "aspect-square rounded-[24px] text-3xl sm:text-4xl",
+  }[size];
+  return (
+    <div
+      aria-hidden
+      className={`relative isolate flex shrink-0 overflow-hidden ${dims}`}
+      style={{ background: `radial-gradient(120% 90% at 15% 10%, ${from} 0%, ${to} 75%)`, color: ink }}
+    >
+      <div className="absolute inset-0 -z-10 opacity-[0.12] [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:14px_14px]" />
+      <div className="absolute -right-6 -bottom-10 -z-10 size-2/3 rounded-full opacity-20 blur-2xl" style={{ background: ink }} />
+      {size === "mini" ? (
+        <span className="m-auto px-1 text-center font-display leading-tight font-semibold">{product.brand.split(" ")[0]}</span>
+      ) : (
+        <div className="flex w-full flex-col justify-between p-[7%]">
+          <span className="font-mono text-[0.6em] font-semibold tracking-[0.2em] uppercase opacity-80">{label ?? "Premium"}</span>
+          <span className="font-display leading-[1.05] font-bold tracking-tight">{product.brand}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Breadcrumbs({ items }: { items: { name: string; href?: string }[] }) {
+  return (
+    <nav aria-label="Breadcrumb" className="text-sm text-fg-3">
+      <ol className="flex flex-wrap items-center gap-1.5">
+        {items.map((item, i) => (
+          <li key={item.name} className="flex items-center gap-1.5">
+            {i > 0 && <span aria-hidden>/</span>}
+            {item.href ? (
+              <Link href={item.href} className="hover:text-fg">
+                {item.name}
+              </Link>
+            ) : (
+              <span aria-current="page" className="text-fg-2">
+                {item.name}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+export function JsonLd({ data }: { data: object | null }) {
+  if (!data) return null;
+  // `<` is escaped so content can never close the script tag.
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
+}
+
+export function FaqList({ faqs }: { faqs: Faq[] }) {
+  return (
+    <div className="space-y-3">
+      {faqs.map((f) => (
+        <details key={f.q} className="card group px-5 open:border-edge-2 open:bg-panel-2">
+          <summary className="flex cursor-pointer items-center justify-between gap-6 py-4 text-left font-semibold">
+            <span>{f.q}</span>
+            <span aria-hidden className="faq-icon grid size-7 shrink-0 place-items-center rounded-full border border-edge-2 text-lg leading-none text-lime transition-transform">
+              +
+            </span>
+          </summary>
+          <p className="pr-10 pb-5 leading-relaxed text-fg-2">{f.a}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+export function SectionHeading({ eyebrow, title, action, id, intro }: { eyebrow?: string; title: string; action?: ReactNode; id?: string; intro?: string }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="max-w-2xl">
+        {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
+        <h2 id={id} className="text-2xl font-semibold sm:text-[2rem] sm:leading-tight">
+          {title}
+        </h2>
+        {intro && <p className="mt-3 text-fg-2">{intro}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function PageHeader({ eyebrow, title, intro, children }: { eyebrow?: string; title: string; intro?: string; children?: ReactNode }) {
+  return (
+    <header className="relative overflow-hidden border-b border-edge">
+      <div aria-hidden className="absolute -top-40 left-1/2 -z-10 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-lime/10 blur-3xl" />
+      <div className="container-x py-12 sm:py-16">
+        {children}
+        {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
+        <h1 className="text-3xl font-bold sm:text-5xl">{title}</h1>
+        {intro && <p className="mt-4 max-w-2xl text-lg leading-relaxed text-fg-2">{intro}</p>}
+      </div>
+    </header>
+  );
+}
