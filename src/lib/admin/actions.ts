@@ -202,13 +202,13 @@ export async function updateOrderAction(id: string, patch: { status?: string; ad
     delivery: patch.delivery === undefined ? undefined : patch.delivery.trim() || null,
   });
   if (!order) return fail("This order no longer exists.");
-  // A cancelled or refunded reseller order gives the reseller their balance back (only once).
-  const refunded = refundsReseller(order.status) ? await resellers.refundApiOrder(order.id) : 0;
+  // A cancelled or refunded order paid from a balance (API or website) is credited back, once.
+  const refunded = refundsReseller(order.status) ? await resellers.refundToBalance(order.id) : 0;
   // Paid/delivered orders feed the product page counters.
   updateTag(TAGS.orders);
   refresh();
   const message = patch.status ? `Marked as ${statusInfo[order.status].label.toLowerCase()}.` : patch.delivery !== undefined ? "Delivery details saved." : "Note saved.";
-  return { ok: true, message: refunded ? `${message} ${formatUsd(refunded)} returned to the reseller's balance.` : message };
+  return { ok: true, message: refunded ? `${message} ${formatUsd(refunded)} returned to the customer's balance.` : message };
 }
 
 /* ---------- Resellers ---------- */

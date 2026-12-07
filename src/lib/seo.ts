@@ -19,6 +19,7 @@ export const paths = {
   request: () => "/request",
   about: () => "/about",
   resellers: () => "/resellers",
+  account: () => "/account",
 };
 
 export function absoluteUrl(path: string): string {

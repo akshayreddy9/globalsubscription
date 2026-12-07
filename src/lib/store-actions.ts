@@ -4,6 +4,8 @@ import { updateTag } from "next/cache";
 import { z } from "zod";
 import { readProducts, readSettings } from "@/lib/db/repo";
 import { allow, insertOrder, insertRequest, readCoupon, readOrder, readOrderByReviewToken, upsertReview } from "@/lib/db/ops";
+import { currentCustomer } from "@/lib/account/session";
+import { payOrderFromBalance, walletForCustomer } from "@/lib/db/resellers";
 import { clientIp } from "@/lib/ip";
 import { applyCoupon, makeOrderId, normaliseCode, priceCart, type CartLineInput, type PricedLine } from "@/lib/orders/pricing";
 import { TAGS } from "@/lib/tags";
@@ -43,6 +45,8 @@ const orderSchema = z.object({
   lines: linesSchema,
   channel: z.enum(["whatsapp", "telegram", "email"]),
   coupon: z.string().max(40).optional(),
+  /** Signed-in customers can pay from their account balance; the order is then saved as paid. */
+  payWithBalance: z.boolean().optional(),
   customer: z.object({
     name: z.string().trim().min(1, "Enter your name").max(80),
     email: z.email({ message: "Enter a valid email" }).max(120),
@@ -53,7 +57,7 @@ const orderSchema = z.object({
 });
 
 export type PlaceOrderResult =
-  | { ok: true; orderId: string; lines: PricedLine[]; subtotalCents: number; discountCents: number; totalCents: number; coupon: string | null }
+  | { ok: true; orderId: string; lines: PricedLine[]; subtotalCents: number; discountCents: number; totalCents: number; coupon: string | null; paidFromBalance?: boolean; balanceCents?: number }
   | { ok: false; error: string };
 
 export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult> {
@@ -71,6 +75,39 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
   }
 
   const settings = await readSettings();
+
+  if (parsed.data.payWithBalance) {
+    const account = await currentCustomer();
+    if (!account) return { ok: false, error: "Please sign in again to pay from your balance." };
+    const wallet = await walletForCustomer(account.id);
+    if (!wallet || wallet.balanceCents < priced.totalCents) return { ok: false, error: "Your balance doesn't cover this order. Add balance or send the order without it." };
+    if (!wallet.active) return { ok: false, error: "Your balance is paused. Please message us." };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const id = makeOrderId(settings.orderPrefix);
+      const paid = await payOrderFromBalance({
+        resellerId: wallet.id,
+        id,
+        customerName: customer.name,
+        customerEmail: customer.email,
+        customerPhone: customer.phone || null,
+        country: customer.country || null,
+        lines: priced.lines,
+        subtotalCents: priced.subtotalCents,
+        discountCents: priced.discountCents,
+        totalCents: priced.totalCents,
+        coupon: priced.coupon,
+        note: customer.note || null,
+      });
+      if (paid.ok) {
+        updateTag(TAGS.orders);
+        return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon, paidFromBalance: true, balanceCents: paid.balanceCents };
+      }
+      if (paid.reason === "funds") return { ok: false, error: "Your balance doesn't cover this order. Add balance or send the order without it." };
+      if (paid.reason === "coupon_used_up") return { ok: false, error: "That code has just been fully used. Remove it to continue." };
+    }
+    return { ok: false, error: "We couldn't save your order. Please try again." };
+  }
+
   for (let attempt = 0; attempt < 5; attempt++) {
     const id = makeOrderId(settings.orderPrefix);
     const saved = await insertOrder({

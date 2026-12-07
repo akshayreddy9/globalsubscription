@@ -16,7 +16,7 @@ export default async function ResellersPage() {
     <>
       <PageTitle
         title="Resellers"
-        description="Other stores connect to your API with their own key, import your services and send their orders here automatically. Each order is paid from the reseller's prepaid balance and lands in Orders as “Paid — delivering”."
+        description="Other stores connect to your API with their own key, import your services and send their orders here automatically. Each order is paid from the reseller's prepaid balance and lands in Orders as “Paid — delivering”. Customers who open a balance or get an API key from their account page appear here too — top them up the same way."
       />
 
       <div className="mb-6 grid gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:grid-cols-[auto_1fr] sm:items-center">

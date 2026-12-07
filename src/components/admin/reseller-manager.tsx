@@ -412,9 +412,13 @@ export function RotateKey({
     >
       <p className="text-sm text-fg-2">
         Current key:{" "}
-        <code className="rounded bg-black/40 px-2 py-1 font-mono text-[13px]">
-          {reseller.keyPrefix}
-        </code>
+        {reseller.keyPrefix ? (
+          <code className="rounded bg-black/40 px-2 py-1 font-mono text-[13px]">
+            {reseller.keyPrefix}
+          </code>
+        ) : (
+          <span className="text-fg-3">none yet</span>
+        )}
         {reseller.lastUsedAt && (
           <span className="text-fg-3">
             {" "}

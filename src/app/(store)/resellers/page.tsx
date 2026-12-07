@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Icon, PageHeader } from "@/components/ui";
 import { channelHandle, channelHref, channelLabels, enabledChannels } from "@/lib/contact";
 import { getSettings } from "@/lib/data";
@@ -23,8 +24,8 @@ export default async function ResellersPage() {
   const endpoint = absoluteUrl("/api/v2");
 
   const steps = [
-    ["Get your API key", "Message us below. We set up your account with a wholesale discount and send you the API URL and your key."],
-    ["Add balance", "Pay us in advance; we add it to your balance in USD. Each order is paid from that balance."],
+    ["Get your API key", "Sign in to your account with your email (no password) and click “Get my API key”. Message us for wholesale prices."],
+    ["Add balance", "Pay us in advance; we add it to your balance in USD. Each order is taken from that balance automatically."],
     ["Import our services", "Add us as a provider in your panel (standard reseller API format) and import the services you want to sell."],
     ["Orders arrive automatically", "When your customer orders, your panel sends it to us. We deliver, and the status updates to Completed in your panel."],
   ];
@@ -115,7 +116,13 @@ export default async function ResellersPage() {
           <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
             <div className="card p-5">
               <h2 className="font-semibold">Get an API key</h2>
-              <p className="mt-1 text-sm text-fg-3">Tell us your store name and where you sell. We&apos;ll reply with your key and wholesale prices.</p>
+              <p className="mt-1 text-sm text-fg-3">
+                Create your key yourself in{" "}
+                <Link href={paths.account()} className="text-lime hover:underline">
+                  your account
+                </Link>
+                , or message us with your store name for wholesale prices.
+              </p>
               <ul className="mt-4 space-y-2">
                 {enabledChannels(s).map((c) => (
                   <li key={c}>

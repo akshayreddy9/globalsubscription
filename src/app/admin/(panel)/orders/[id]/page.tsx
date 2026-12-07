@@ -5,7 +5,7 @@ import { Badge, PageTitle } from "@/components/admin/kit";
 import { OrderPanel } from "@/components/admin/order-panel";
 import { readOrder } from "@/lib/db/ops";
 import { readSettings } from "@/lib/db/repo";
-import { apiOrderFor } from "@/lib/db/resellers";
+import { apiOrderFor, walletPaymentFor } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { statusInfo } from "@/lib/orders/pricing";
 import { absoluteUrl } from "@/lib/seo";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Order" };
 
 export default async function OrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
-  const [order, settings, api] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id)]);
+  const [order, settings, api, wallet] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id)]);
   if (!order) notFound();
   const info = statusInfo[order.status];
   const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -102,6 +102,22 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
                   </dd>
                 </div>
               </dl>
+            </section>
+          )}
+
+          {wallet && (
+            <section className="rounded-2xl border border-lime/25 bg-lime/[0.04] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-sans text-base font-bold tracking-normal">Paid from account balance</h2>
+                {wallet.refunded && <Badge tone="warn">Returned to balance</Badge>}
+              </div>
+              <p className="mt-1 text-sm text-fg-2">
+                {formatUsd(wallet.amountCents)} was taken from the customer&apos;s{" "}
+                <Link href={`/admin/resellers/${wallet.resellerId}`} className="text-lime hover:underline">
+                  balance
+                </Link>
+                . No payment link is needed — deliver it and mark it Delivered. Cancelling or refunding returns the amount to their balance.
+              </p>
             </section>
           )}
 

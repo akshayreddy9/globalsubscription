@@ -11,7 +11,7 @@ import { defaultSettings } from "@/lib/settings/schema";
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -65,6 +65,16 @@ const TABLES = [
      num INTEGER PRIMARY KEY, order_id TEXT NOT NULL UNIQUE, reseller_id INTEGER NOT NULL, service_num INTEGER NOT NULL,
      link TEXT NOT NULL, quantity INTEGER NOT NULL, charge_cents INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS api_orders_reseller ON api_orders (reseller_id, num)`,
+  // v4: optional customer accounts (passwordless email-code sign-in). Ordering never needs one.
+  `CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, last_login_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS login_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS customer_sessions (token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS customer_sessions_customer ON customer_sessions (customer_id)`,
+  // A customer account that owns a reseller API account (one each way).
+  `CREATE TABLE IF NOT EXISTS reseller_owners (customer_id INTEGER PRIMARY KEY, reseller_id INTEGER NOT NULL UNIQUE)`,
+  // Website orders paid from an account balance (refunded to the balance at most once).
+  `CREATE TABLE IF NOT EXISTS wallet_payments (order_id TEXT PRIMARY KEY, reseller_id INTEGER NOT NULL, amount_cents INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS wallet_payments_reseller ON wallet_payments (reseller_id)`,
 ];
 
 const upgrades: Record<number, string[]> = {
