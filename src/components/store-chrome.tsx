@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { cheapestPlan, isInStock, listCategories, listProducts } from "@/lib/catalog";
 import { paths } from "@/lib/seo";
 import { ChatFab } from "./chat-fab";
@@ -33,7 +33,10 @@ export async function StoreChrome({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter />
-      <ChatFab />
+      {/* ChatFab reads the URL (usePathname), so it must sit in Suspense or pages fail to regenerate. */}
+      <Suspense fallback={null}>
+        <ChatFab />
+      </Suspense>
     </SearchIndexProvider>
   );
 }

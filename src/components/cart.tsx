@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { countryName } from "@/config/countries";
@@ -183,7 +184,9 @@ function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; 
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  return (
+  // Rendered into <body>: the sticky plan column is its own stacking context, which would
+  // otherwise let the floating chat button sit on top of this panel.
+  return createPortal(
     <div role="status" aria-live="polite" className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-96">
       <div className="card animate-[rise_.2s_ease-out] border-edge-2 bg-panel-2 p-4 shadow-2xl shadow-black/60">
         <div className="flex items-start gap-3">
@@ -210,7 +213,8 @@ function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; 
           </Link>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

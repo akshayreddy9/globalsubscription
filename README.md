@@ -2,13 +2,13 @@
 
 One storefront that sells the same set of services to customers in every country, built SEO-first with Next.js 16 (App Router, Cache Components) and Tailwind CSS 4.
 
-> **Status: working storefront with chat/email ordering.** Customers can browse, pick plans and build a cart. They then send their order to your team by WhatsApp, Telegram or email, and the team replies with a payment link. The catalog and prices are **samples**, and a banner says so on every page. Products, prices, stock, texts and settings are managed in the admin panel at `/admin`. Online card payment and customer accounts are not built yet.
+> **Status: working storefront with chat/email ordering.** Customers browse, pick plans, apply a coupon and place an order. The order is saved with a number (e.g. `NK-7QK3M`) and sent to your team by WhatsApp, Telegram or email; the team replies with a payment link. Customers can track the order and, after delivery, leave a verified review. The catalog and prices are **samples**, and a banner says so on every page. Everything — products, prices, stock, orders, reviews, coupons, texts and settings — is managed in the admin panel at `/admin`. Online card payment and customer accounts are not built yet.
 
 ## Quick start
 
 ```bash
 npm install
-cp .env.example .env.local   # set NEXT_PUBLIC_SITE_URL
+cp .env.example .env.local   # set NEXT_PUBLIC_SITE_URL, ADMIN_PASSWORD, ADMIN_SESSION_SECRET
 npm run dev                  # http://localhost:3000
 ```
 
@@ -68,7 +68,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 - Every page has its own title, description and canonical URL.
 - Search, sort and filter URLs canonicalise to the clean page, and filter links are `nofollow`.
-- The cart, order tracking, review links and draft policies are `noindex`. The reviews page is indexed once it has 3+ real reviews.
+- The cart, order tracking, review links and draft policies are `noindex`, and `robots.txt` keeps `/admin`, `/cart`, `/track-order` and review links out of crawling (the public `/reviews` page stays crawlable). The reviews page is indexed once it has 3+ real reviews.
 - Unknown URLs return a real **404**, and renamed product slugs **308**-redirect. This is decided in `src/proxy.ts` before streaming starts.
 - JSON-LD: Organization, WebSite with SearchAction, BreadcrumbList, ItemList, and Product with an AggregateOffer in USD built from the real plan prices. Rating markup (`aggregateRating`, `review`) is added only from approved, verified-purchase reviews.
 - `sitemap.xml` lists only indexable pages.
@@ -76,7 +76,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 ## Tests
 
-`npm test` runs 48 tests covering:
+`npm test` runs 50 tests covering:
 - catalog integrity: unique IDs, prices that rise with duration, no password requests in copy
 - savings maths
 - availability rules
@@ -87,20 +87,24 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 - structured data and the sitemap
 - order pricing, coupons, order numbers, the review-link lifecycle and rate limits
 - instant-search matching
+- robots.txt rules
 
-The purchase flow (country detection → plan → cart → order form) was also checked in a real headless browser.
+The whole flow was also checked end to end in a real browser on a production build: product → cart → coupon → saved order → tracking → admin marks it delivered → customer review → admin publishes it → rating on the product page; plus every admin page, stock changes regenerating store pages, and phone-width layouts.
 
 ## Before launch
 
-1. Set `NEXT_PUBLIC_SITE_URL`, and replace the store name and `support@example.com` in `src/config/site.ts`. Add your WhatsApp number and Telegram username there too.
-2. Replace the sample catalog with your real services. For each one, confirm:
+Work through the **Launch checklist** on the admin dashboard. In short:
+
+1. Set `NEXT_PUBLIC_SITE_URL`, `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` in your host's environment, and `DATABASE_URL` / `DATABASE_AUTH_TOKEN` for a hosted libSQL database (e.g. Turso) so data survives redeploys.
+2. In **Store settings**: store name, legal business name, registration number, support email, WhatsApp / Telegram, team hours, payment methods and social / review links.
+3. In **Products**: replace the sample catalog with your real services. For each one, confirm:
    - the supply source and that you're authorised to resell it
    - the delivery method
    - the countries it works in
    - the provider's current official price (only if you want "Save X%" shown)
-3. Update the exchange rates, or connect an FX API.
-4. Have the policy drafts reviewed by a lawyer, then set `reviewed: true`.
-5. Set `previewMode: false`.
+4. In **Store settings → Currency**: update the exchange rates.
+5. In **Policies**: have the drafts reviewed by a lawyer, then mark each one reviewed.
+6. In **Store settings**: turn off preview mode.
 
 ## Not built yet
 

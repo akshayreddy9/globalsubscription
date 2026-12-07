@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { clientIp } from "@/lib/ip";
 import { redirect } from "next/navigation";
 import { all, run } from "@/lib/db/client";
@@ -11,6 +12,8 @@ import { ADMIN_COOKIE, SESSION_HOURS, checkPassword, createSessionToken, verifyS
  */
 
 export async function isAdmin(): Promise<boolean> {
+  // Session expiry depends on the current time, so this is always a request-time check.
+  await connection();
   return verifySessionToken((await cookies()).get(ADMIN_COOKIE)?.value);
 }
 
