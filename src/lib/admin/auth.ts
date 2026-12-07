@@ -1,4 +1,5 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
+import { clientIp } from "@/lib/ip";
 import { redirect } from "next/navigation";
 import { all, run } from "@/lib/db/client";
 import { ADMIN_COOKIE, SESSION_HOURS, checkPassword, createSessionToken, verifySessionToken } from "./session";
@@ -20,10 +21,6 @@ export async function requireAdmin(): Promise<void> {
 const WINDOW_MS = 15 * 60_000;
 const MAX_FAILURES = 5;
 
-async function clientIp(): Promise<string> {
-  const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim().slice(0, 64);
-}
 
 /** Signs in, with at most five wrong passwords per address every 15 minutes. */
 export async function signIn(password: string): Promise<{ ok: true } | { ok: false; error: string }> {

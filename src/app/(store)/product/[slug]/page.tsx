@@ -7,7 +7,8 @@ import { AvailabilityList } from "@/components/prefs";
 import { ProductGrid } from "@/components/product-card";
 import { Breadcrumbs, FaqList, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
 import { deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts } from "@/lib/catalog";
-import { getSettings } from "@/lib/data";
+import { RatingSummary, ReviewList } from "@/components/reviews";
+import { getRecentOrderCounts, getSettings, listApprovedReviews, summarise } from "@/lib/data";
 import { breadcrumbLd, faqLd, paths, productDescription, productLd, productTitle } from "@/lib/seo";
 
 export async function generateStaticParams() {
@@ -35,7 +36,11 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
 
 export default async function ProductPage({ params }: PageProps<"/product/[slug]">) {
   const [{ product, category }, settings] = await Promise.all([resolve(params), getSettings()]);
-  const related = await getProductsBySlugs(product.related);
+  const [related, allReviews, orderCounts] = await Promise.all([getProductsBySlugs(product.related), listApprovedReviews(), getRecentOrderCounts()]);
+  const reviews = allReviews.filter((r) => r.productSlug === product.slug);
+  const summary = summarise(reviews);
+  // Shown only once it's a meaningful, real number.
+  const recentOrders = orderCounts[product.slug] ?? 0;
   const delivery = deliveryLabels[product.delivery.method];
   const crumbs = [
     { name: "Home", path: "/" },
@@ -46,7 +51,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   return (
     <div className="container-x pt-8">
       <JsonLd data={breadcrumbLd(crumbs)} />
-      <JsonLd data={productLd(product, category, settings)} />
+      <JsonLd data={productLd(product, category, settings, reviews)} />
       <JsonLd data={faqLd([...product.faqs, ...category.faqs])} />
       <Breadcrumbs items={crumbs.map((c, i) => ({ name: c.name, href: i < crumbs.length - 1 ? c.path : undefined }))} />
 
@@ -81,17 +86,28 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
         </div>
 
         {/* On phones the plan picker comes first, so price and plans are visible without scrolling. */}
-        <aside aria-label="Choose a plan" className="max-lg:order-first lg:sticky lg:top-32 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        <aside aria-label="Choose a plan" className="max-lg:order-first lg:sticky lg:top-32 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-9rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:rounded-[var(--radius-card)] lg:[scrollbar-width:thin]">
           <div className="card p-6 sm:p-7">
             <div className="mb-5 lg:hidden">
               <ProductArt product={product} size="banner" label={category.name} />
             </div>
             <p className="eyebrow">{product.brand}</p>
             <h1 className="mt-2 text-3xl font-bold">{product.title}</h1>
+            {(summary.count > 0 || recentOrders >= 3) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <RatingSummary summary={summary} href="#reviews" />
+                {recentOrders >= 3 && (
+                  <span className="inline-flex items-center gap-1 text-sm text-fg-2">
+                    <Icon name="bolt" className="size-4 text-lime" /> Ordered {recentOrders} times in the last 30 days
+                  </span>
+                )}
+              </div>
+            )}
             <p className="mt-3 leading-relaxed text-fg-2">{product.tagline}</p>
             <div className="mt-6">
               <PlanPicker product={product} />
             </div>
+
           </div>
           <p className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-fg-3">
             <Icon name="shield" className="size-4 shrink-0" />
@@ -158,11 +174,19 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             </Section>
           )}
 
-          <Section title="Reviews">
-            <div className="card p-6 text-fg-2">
-              No reviews yet. Reviews appear here only from customers with a confirmed order — we never publish ratings we can&apos;t back up.
+          <section id="reviews" className="scroll-mt-32">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-semibold">Reviews</h2>
+              <RatingSummary summary={summary} />
             </div>
-          </Section>
+            {reviews.length ? (
+              <ReviewList reviews={reviews.slice(0, 10)} />
+            ) : (
+              <div className="card p-6 text-fg-2">
+                No reviews yet. Reviews appear here only from customers with a delivered order — we never publish ratings we can&apos;t back up.
+              </div>
+            )}
+          </section>
         </div>
       </div>
 

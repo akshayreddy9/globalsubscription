@@ -17,7 +17,7 @@ export function ChannelButtons({
   verb = "Send",
 }: {
   formRef: RefObject<HTMLFormElement | null>;
-  build: () => string | null;
+  build: ((channel: Channel) => string | null) | ((channel: Channel) => Promise<string | null>);
   subject: string;
   onSent?: (channel: Channel) => void;
   verb?: string;
@@ -25,10 +25,29 @@ export function ChannelButtons({
   const [copied, setCopied] = useState(false);
   const settings = useSettings();
 
+  const [busy, setBusy] = useState(false);
+
   async function send(channel: Channel) {
     if (formRef.current && !formRef.current.reportValidity()) return;
-    const message = build();
-    if (!message) return;
+    const pending = build(channel);
+    // Chat apps open in a new tab, which browsers only allow during the click itself. When the
+    // message needs a server round trip first (saving the order), open the tab now and point it
+    // at the chat once the message is ready.
+    const isAsync = pending instanceof Promise;
+    const tab = isAsync && channel !== "email" ? window.open("about:blank", "_blank") : null;
+    if (tab) tab.opener = null;
+    setBusy(isAsync);
+    let message: string | null;
+    try {
+      message = await pending;
+    } finally {
+      setBusy(false);
+    }
+    if (!message) {
+      tab?.close();
+      return;
+    }
+    const go = (url: string) => (tab ? tab.location.replace(url) : window.open(url, "_blank", "noopener"));
     if (channel === "telegram") {
       try {
         await navigator.clipboard.writeText(message);
@@ -36,9 +55,9 @@ export function ChannelButtons({
       } catch {
         /* clipboard blocked — the chat still opens */
       }
-      window.open(channelHref(settings, "telegram"), "_blank", "noopener");
+      go(channelHref(settings, "telegram"));
     } else if (channel === "whatsapp") {
-      window.open(channelHref(settings, "whatsapp", message), "_blank", "noopener");
+      go(channelHref(settings, "whatsapp", message));
     } else {
       window.location.assign(channelHref(settings, "email", message, subject));
     }
@@ -55,9 +74,9 @@ export function ChannelButtons({
     <div>
       <div className="flex flex-col gap-2.5">
         {enabledChannels(settings).map((c, i) => (
-          <button key={c} type="button" onClick={() => send(c)} className={`btn h-12 w-full text-base ${i === 0 && c === "email" ? "btn-primary" : style[c]}`}>
+          <button key={c} type="button" disabled={busy} onClick={() => send(c)} className={`btn h-12 w-full text-base ${i === 0 && c === "email" ? "btn-primary" : style[c]}`}>
             <Icon name={c === "email" ? "mail" : "chat"} className="size-5" />
-            {verb} via {channelLabels[c]}
+            {busy ? "Saving your order…" : `${verb} via ${channelLabels[c]}`}
           </button>
         ))}
       </div>

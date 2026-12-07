@@ -35,9 +35,12 @@ npm run dev                  # http://localhost:3000
 | `/shop` | All products with search (`?q=`), sort and filters |
 | `/category/{slug}` | Category listing with intro and FAQs |
 | `/product/{slug}` | Plan picker, availability check, delivery, warranty, FAQs |
-| `/cart` | Cart and order form → send via WhatsApp / Telegram / email |
-| `/track-order`, `/contact` | Forms that send a message to support |
-| `/help`, `/reviews`, `/policies/{slug}` | Help centre, reviews (real ones only), policy drafts |
+| `/cart` | Cart, coupon code and order form → the order is saved with a number (e.g. `NK-7QK3M`), then sent via WhatsApp / Telegram / email |
+| `/track-order` | Live order status from order number + email |
+| `/review?t=…` | Private review link the customer gets after delivery (verified purchases only) |
+| `/request` | Ask for a service you don't sell yet |
+| `/contact` | Contact form |
+| `/help`, `/reviews`, `/policies/{slug}` | Help centre, approved customer reviews, policy drafts |
 
 ## Admin panel — change things without code
 
@@ -45,7 +48,11 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 | Admin page | What you control |
 | --- | --- |
-| Dashboard | Launch checklist, out-of-stock plans, quick links |
+| Dashboard | New orders, paid revenue (30 days), items needing a reply, latest orders, launch checklist, out-of-stock plans |
+| Orders | Every saved order: search, filter by status, mark paid / delivered / cancelled / refunded, message the customer, copy reply templates, internal notes, review link |
+| Reviews | Approve, hide, reply to or delete reviews. Only published reviews show on the site and in search results |
+| Requests | Back-in-stock alerts grouped by product, and "wanted service" requests |
+| Coupons | Percent or fixed-amount codes with minimum order, usage limit and expiry |
 | Products | Add / edit / hide / delete / reorder; plans and prices; one-click stock per plan; colours, badge, delivery, countries, FAQs, related items, SEO title and description |
 | Categories | Names, intro text, colours, SEO, FAQs, order |
 | Store settings | Name, legal details, About text, **email / WhatsApp / Telegram**, team hours, homepage headline, announcement bar, social and review links, payment methods, order prefix, currency rates, preview mode |
@@ -61,15 +68,15 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 - Every page has its own title, description and canonical URL.
 - Search, sort and filter URLs canonicalise to the clean page, and filter links are `nofollow`.
-- The cart, order tracking, reviews and draft policies are `noindex`.
+- The cart, order tracking, review links and draft policies are `noindex`. The reviews page is indexed once it has 3+ real reviews.
 - Unknown URLs return a real **404**, and renamed product slugs **308**-redirect. This is decided in `src/proxy.ts` before streaming starts.
-- JSON-LD: Organization, WebSite with SearchAction, BreadcrumbList, ItemList, and Product with an AggregateOffer in USD built from the real plan prices. There is no rating markup until real reviews exist.
+- JSON-LD: Organization, WebSite with SearchAction, BreadcrumbList, ItemList, and Product with an AggregateOffer in USD built from the real plan prices. Rating markup (`aggregateRating`, `review`) is added only from approved, verified-purchase reviews.
 - `sitemap.xml` lists only indexable pages.
 - The site is a single English version, so it carries no hreflang tags. Add language versions only when real translations exist.
 
 ## Tests
 
-`npm test` runs 29 tests covering:
+`npm test` runs 43 tests covering:
 - catalog integrity: unique IDs, prices that rise with duration, no password requests in copy
 - savings maths
 - availability rules
@@ -78,6 +85,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 - the order message, including plan IDs for re-pricing
 - routing: 404s and redirects
 - structured data and the sitemap
+- order pricing, coupons, order numbers, the review-link lifecycle and rate limits
 
 The purchase flow (country detection → plan → cart → order form) was also checked in a real headless browser.
 
@@ -96,6 +104,6 @@ The purchase flow (country detection → plan → cart → order form) was also 
 ## Not built yet
 
 - Online card payments with verified webhooks. Orders are currently confirmed by your team, who send a payment link.
-- Customer accounts, order history and automatic order tracking.
-- Order management, reviews, coupons and restock requests in the admin panel (next batch).
+- Customer accounts and order history (customers track orders by number + email instead).
+- Automatic emails/notifications when an order changes status (the admin sends them by chat or email for now).
 - Additional languages.

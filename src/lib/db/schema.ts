@@ -11,7 +11,7 @@ import { defaultSettings } from "@/lib/settings/schema";
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -46,10 +46,14 @@ const TABLES = [
      min_cents INTEGER NOT NULL DEFAULT 0, max_uses INTEGER, uses INTEGER NOT NULL DEFAULT 0,
      expires_at TEXT, note TEXT, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)`,
+  // v2: rate limits for public forms (orders, tracking, reviews, requests).
+  `CREATE TABLE IF NOT EXISTS hits (bucket TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS hits_bucket ON hits (bucket, at)`,
+  `CREATE INDEX IF NOT EXISTS reviews_product ON reviews (product_slug, status)`,
 ];
 
 const upgrades: Record<number, string[]> = {
-  // 2: ["ALTER TABLE ..."],
+  // New tables are created by TABLES above; list ALTER TABLE steps here, e.g. 3: ["ALTER TABLE ..."].
 };
 
 async function currentVersion(c: Client): Promise<number> {

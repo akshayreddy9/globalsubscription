@@ -3,6 +3,7 @@ import type { Policy } from "@/lib/content";
 import { readContent, readPolicies, readRedirects, readSettings, type StoreContent } from "@/lib/db/repo";
 import type { SiteSettings } from "@/lib/settings/schema";
 import { TAGS } from "@/lib/tags";
+import { readReviews, recentOrderCounts } from "@/lib/db/ops";
 
 /* Cached reads for settings and editorial content (server components only). */
 
@@ -36,4 +37,44 @@ export async function listRedirects(): Promise<Record<string, string>> {
   cacheLife("max");
   cacheTag(TAGS.redirects);
   return readRedirects();
+}
+
+/* ---------- Reviews and order counters ---------- */
+
+export interface PublicReview {
+  id: number;
+  createdAt: string;
+  productSlug: string;
+  name: string;
+  country: string | null;
+  rating: number;
+  body: string;
+  reply: string | null;
+}
+
+/** Approved reviews only — every one comes from a delivered order. */
+export async function listApprovedReviews(): Promise<PublicReview[]> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(TAGS.reviews);
+  const rows = await readReviews({ status: "approved" });
+  return rows.map(({ id, createdAt, productSlug, name, country, rating, body, reply }) => ({ id, createdAt, productSlug, name, country, rating, body, reply }));
+}
+
+export interface ReviewSummary {
+  count: number;
+  average: number;
+}
+
+export function summarise(reviews: Pick<PublicReview, "rating">[]): ReviewSummary {
+  const count = reviews.length;
+  return { count, average: count ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10 : 0 };
+}
+
+/** Paid or delivered orders per product over the last 30 days, refreshed hourly. */
+export async function getRecentOrderCounts(): Promise<Record<string, number>> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(TAGS.orders);
+  return recentOrderCounts(30);
 }

@@ -24,7 +24,7 @@ function apply(rows: Row[], op: Op): Row[] {
   }
 }
 
-export function ProductTable({ rows, categories }: { rows: Row[]; categories: Category[] }) {
+export function ProductTable({ rows, categories, waiting = {} }: { rows: Row[]; categories: Category[]; waiting?: Record<string, number> }) {
   const [optimistic, addOp] = useOptimistic(rows, apply);
   const [, startTransition] = useTransition();
   const [q, setQ] = useState("");
@@ -115,6 +115,11 @@ export function ProductTable({ rows, categories }: { rows: Row[]; categories: Ca
                   {r.active ? <Badge tone="good">Live</Badge> : <Badge>Hidden</Badge>}
                   {p.featured && <Badge tone="lime">Featured</Badge>}
                   {p.badge && <Badge tone="warn">{p.badge}</Badge>}
+                  {waiting[p.slug] ? (
+                    <Link href="/admin/requests">
+                      <Badge tone="bad">{waiting[p.slug]} waiting for restock</Badge>
+                    </Link>
+                  ) : null}
                 </div>
                 <p className="mt-0.5 text-xs text-fg-3">
                   {catName(p.category)} · {formatUsd(Math.min(...prices))}

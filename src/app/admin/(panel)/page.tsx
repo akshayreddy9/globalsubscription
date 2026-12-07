@@ -1,18 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/admin/kit";
+import { openCounts, orderStats, readOrders } from "@/lib/db/ops";
 import { readCategories, readPolicies, readProducts, readRedirects, readSettings } from "@/lib/db/repo";
+import { statusInfo } from "@/lib/orders/pricing";
+import { Badge } from "@/components/admin/kit";
 import { formatUsd } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function Dashboard() {
-  const [settings, rows, categories, policies, redirects] = await Promise.all([readSettings(), readProducts({ includeInactive: true }), readCategories(), readPolicies(), readRedirects()]);
+  const [settings, rows, categories, policies, redirects, stats, open, recent] = await Promise.all([
+    readSettings(),
+    readProducts({ includeInactive: true }),
+    readCategories(),
+    readPolicies(),
+    readRedirects(),
+    orderStats(),
+    openCounts(),
+    readOrders({ limit: 6 }),
+  ]);
   const live = rows.filter((r) => r.active);
   const plans = live.flatMap((r) => r.product.plans.map((p) => ({ product: r.product, plan: p })));
   const outOfStock = plans.filter((x) => !x.plan.inStock);
-  const soldOut = live.filter((r) => r.product.plans.every((p) => !p.inStock));
-  const prices = plans.map((x) => x.plan.priceCents);
 
   // Launch readiness: everything the store still needs before it takes real orders.
   const checks = [
@@ -28,12 +38,13 @@ export default async function Dashboard() {
   const doneCount = checks.filter((c) => c.done).length;
   const pct = Math.round((doneCount / checks.length) * 100);
 
-  const stats = [
-    { label: "Live products", value: String(live.length), sub: `${rows.length - live.length} hidden`, href: "/admin/products", accent: "from-lime/25" },
-    { label: "Plans out of stock", value: String(outOfStock.length), sub: soldOut.length ? `${soldOut.length} product(s) fully sold out` : "Everything else is in stock", href: "/admin/products", accent: outOfStock.length ? "from-coral/30" : "from-good/20" },
-    { label: "Categories", value: String(categories.length), sub: `${redirects ? Object.keys(redirects).length : 0} URL redirects`, href: "/admin/categories", accent: "from-sky/25" },
-    { label: "Price range", value: prices.length ? formatUsd(Math.min(...prices)) : "—", sub: prices.length ? `up to ${formatUsd(Math.max(...prices))}` : "No plans yet", href: "/admin/products", accent: "from-[#b48cff]/25" },
+  const tiles = [
+    { label: "New orders", value: String(stats.newCount), sub: stats.awaiting ? `${stats.awaiting} awaiting payment` : "Nothing awaiting payment", href: "/admin/orders?status=new", accent: stats.newCount ? "from-lime/30" : "from-lime/10" },
+    { label: "Paid, last 30 days", value: formatUsd(stats.paid30Cents), sub: `${stats.orders30} orders · ${stats.delivered} delivered all-time`, href: "/admin/orders", accent: "from-good/20" },
+    { label: "Needs a reply", value: String(open.pendingReviews + open.openRequests), sub: `${open.pendingReviews} reviews · ${open.openRequests} requests`, href: open.pendingReviews ? "/admin/reviews" : "/admin/requests", accent: open.pendingReviews + open.openRequests ? "from-coral/30" : "from-sky/15" },
+    { label: "Live products", value: String(live.length), sub: `${outOfStock.length} plan(s) out of stock · ${categories.length} categories · ${Object.keys(redirects).length} redirects`, href: "/admin/products", accent: "from-[#b48cff]/25" },
   ];
+
 
   return (
     <>
@@ -53,7 +64,7 @@ export default async function Dashboard() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((s) => (
+        {tiles.map((s) => (
           <Link key={s.label} href={s.href} className={`group relative overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br ${s.accent} via-transparent to-transparent p-5 transition hover:-translate-y-0.5 hover:border-white/15`}>
             <p className="text-[13px] font-semibold text-fg-2">{s.label}</p>
             <p className="mt-3 font-display text-3xl font-semibold tabular-nums">{s.value}</p>
@@ -62,6 +73,33 @@ export default async function Dashboard() {
           </Link>
         ))}
       </div>
+
+      <section className="mt-6 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-sans text-base font-bold tracking-normal">Latest orders</h2>
+          <Link href="/admin/orders" className="text-xs font-semibold text-fg-3 hover:text-fg">
+            All orders →
+          </Link>
+        </div>
+        {recent.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-fg-3">No orders yet. They appear here as soon as a customer sends their cart.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-white/[0.05]">
+            {recent.map((o) => (
+              <li key={o.id}>
+                <Link href={`/admin/orders/${o.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm transition hover:text-lime">
+                  <span className="font-mono font-semibold">{o.id}</span>
+                  <span className="min-w-0 flex-1 truncate text-fg-2">
+                    {o.customerName} · {o.lines.map((l) => l.title).join(", ")}
+                  </span>
+                  <span className="font-mono">{formatUsd(o.totalCents)}</span>
+                  <Badge tone={statusInfo[o.status].tone}>{statusInfo[o.status].label}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">

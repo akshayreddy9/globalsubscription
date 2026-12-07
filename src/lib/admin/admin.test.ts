@@ -66,3 +66,59 @@ describe("renaming a product", () => {
     expect((await readProductById(row.product.id))?.product.slug).toBe("spotify-premium");
   });
 });
+
+describe("orders & coupons", () => {
+  it("prices from the catalog, caps quantities and rejects unknown or out-of-stock plans", async () => {
+    const { priceCart } = await import("@/lib/orders/pricing");
+    const yt = products.find((p) => p.slug === "youtube-premium")!;
+    const r = priceCart([{ slug: "youtube-premium", planId: "ytp-12", qty: 4 }], products);
+    expect(r.ok && r.lines[0].qty).toBe(1); // timed plans: one per order
+    expect(r.ok && r.totalCents).toBe(yt.plans.find((p) => p.id === "ytp-12")!.priceCents);
+    expect(priceCart([{ slug: "youtube-premium", planId: "fake", qty: 1 }], products).ok).toBe(false);
+    const sold = products.map((p) => (p.slug === "youtube-premium" ? { ...p, plans: p.plans.map((pl) => ({ ...pl, inStock: false })) } : p));
+    expect(priceCart([{ slug: "youtube-premium", planId: "ytp-12", qty: 1 }], sold).ok).toBe(false);
+  });
+
+  it("applies coupons with limits, minimums and expiry", async () => {
+    const { applyCoupon, priceCart } = await import("@/lib/orders/pricing");
+    const priced = priceCart([{ slug: "youtube-premium", planId: "ytp-12", qty: 1 }], products);
+    if (!priced.ok) throw new Error("priced");
+    const c = { code: "TEN", kind: "percent" as const, value: 10, active: true, minCents: 0, maxUses: null, uses: 0, expiresAt: null, note: null };
+    const ok = applyCoupon(priced, c);
+    expect(ok.ok && ok.discountCents).toBe(Math.round(priced.subtotalCents * 0.1));
+    expect(applyCoupon(priced, { ...c, maxUses: 1, uses: 1 }).ok).toBe(false);
+    expect(applyCoupon(priced, { ...c, minCents: priced.subtotalCents + 1 }).ok).toBe(false);
+    expect(applyCoupon(priced, { ...c, expiresAt: "2020-01-01" }).ok).toBe(false);
+    const fixed = applyCoupon(priced, { ...c, kind: "fixed", value: 999_999 });
+    expect(fixed.ok && fixed.totalCents).toBe(0); // never below zero
+  });
+
+  it("makes readable order ids", async () => {
+    const { makeOrderId } = await import("@/lib/orders/pricing");
+    expect(makeOrderId("NK")).toMatch(/^NK-[2-9A-HJKMNP-Z]{5}$/);
+  });
+
+  it("saves orders, reserves coupon uses and issues a review link on delivery", async () => {
+    const ops = await import("@/lib/db/ops");
+    await ops.writeCoupon({ code: "ONCE", kind: "fixed", value: 100, active: true, minCents: 0, maxUses: 1, expiresAt: null, note: null });
+    const base = { channel: "email", customerName: "Asha K", customerEmail: "Asha@Example.com", customerPhone: null, country: "India", lines: [], subtotalCents: 1000, discountCents: 100, totalCents: 900, coupon: "ONCE", note: null };
+    expect(await ops.insertOrder({ ...base, id: "NK-AAAAA" })).toEqual({ ok: true });
+    expect(await ops.insertOrder({ ...base, id: "NK-BBBBB" })).toEqual({ ok: false, reason: "coupon_used_up" });
+    const saved = await ops.readOrder("NK-AAAAA");
+    expect(saved?.customerEmail).toBe("asha@example.com");
+    expect(saved?.reviewToken).toBeNull();
+    const delivered = await ops.updateOrder("NK-AAAAA", { status: "delivered" });
+    expect(delivered?.reviewToken).toMatch(/^[a-f0-9]{32}$/);
+    expect((await ops.readOrderByReviewToken(delivered!.reviewToken!))?.id).toBe("NK-AAAAA");
+    // Moving back to "paid" keeps the token but the link stops working until delivered again.
+    await ops.updateOrder("NK-AAAAA", { status: "paid" });
+    expect(await ops.readOrderByReviewToken(delivered!.reviewToken!)).toBeUndefined();
+  });
+
+  it("rate-limits by bucket", async () => {
+    const { allow } = await import("@/lib/db/ops");
+    for (let i = 0; i < 3; i++) expect(await allow("t:1", 3, 60_000)).toBe(true);
+    expect(await allow("t:1", 3, 60_000)).toBe(false);
+    expect(await allow("t:2", 3, 60_000)).toBe(true);
+  });
+});

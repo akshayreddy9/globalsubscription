@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/admin/kit";
 import { ProductTable } from "@/components/admin/product-table";
+import { openCounts } from "@/lib/db/ops";
 import { readCategories, readProducts } from "@/lib/db/repo";
 
 export const metadata: Metadata = { title: "Products" };
 
 export default async function ProductsPage() {
-  const [rows, categories] = await Promise.all([readProducts({ includeInactive: true }), readCategories()]);
+  const [rows, categories, open] = await Promise.all([readProducts({ includeInactive: true }), readCategories(), openCounts()]);
   return (
     <>
       <PageTitle
@@ -19,7 +20,7 @@ export default async function ProductsPage() {
           </Link>
         }
       />
-      <ProductTable rows={rows.map(({ product, active }) => ({ product, active }))} categories={categories} />
+      <ProductTable rows={rows.map(({ product, active }) => ({ product, active }))} categories={categories} waiting={open.restockByProduct} />
     </>
   );
 }

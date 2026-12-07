@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { MessageForm } from "@/components/channels";
+import { Suspense } from "react";
+import { TrackForm } from "@/components/track-form";
 import { SupportStatus } from "@/components/prefs";
 import { Icon, PageHeader } from "@/components/ui";
 
@@ -12,9 +13,11 @@ export const metadata: Metadata = {
 export default function TrackOrderPage() {
   return (
     <>
-      <PageHeader eyebrow="Orders" title="Track your order" intro="Send us your order number and the email you used. Our team replies with the current status." />
+      <PageHeader eyebrow="Orders" title="Track your order" intro="Enter your order number and the email you used to see its live status." />
       <div className="container-x grid gap-8 pt-10 lg:grid-cols-[1fr_380px]">
-        <MessageForm mode="track" />
+        <Suspense fallback={<div className="card h-40 animate-pulse" />}>
+          <TrackForm />
+        </Suspense>
         <aside className="space-y-4">
           <div className="card p-6">
             <SupportStatus variant="card" />
@@ -23,7 +26,7 @@ export default function TrackOrderPage() {
             <h2 className="flex items-center gap-2 font-semibold">
               <Icon name="mail" className="size-5 text-lime" /> Where&apos;s my order number?
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-fg-2">It&apos;s in the confirmation message our team sent after your order — by email, WhatsApp or Telegram, depending on how you ordered.</p>
+            <p className="mt-2 text-sm leading-relaxed text-fg-2">It was shown when you placed your order and is at the top of the order message you sent us. Can&apos;t find it? Message us with your email and we&apos;ll look it up.</p>
           </div>
         </aside>
       </div>

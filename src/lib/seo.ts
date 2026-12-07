@@ -81,7 +81,16 @@ export function breadcrumbLd(items: { name: string; path: string }[]): JsonLd {
   };
 }
 
-export function productLd(product: Product, category: Category, s: Pick<SiteSettings, "name">): JsonLd {
+/**
+ * Product structured data. Ratings are only included when real, approved reviews exist and are
+ * shown on the same page, as Google requires — never invented or copied.
+ */
+export function productLd(
+  product: Product,
+  category: Category,
+  s: Pick<SiteSettings, "name">,
+  reviews: { name: string; rating: number; body: string; createdAt: string }[] = [],
+): JsonLd {
   const { low, high } = priceRange(product);
   return {
     "@context": "https://schema.org",
@@ -112,6 +121,24 @@ export function productLd(product: Product, category: Category, s: Pick<SiteSett
         url: absoluteUrl(paths.product(product.slug)),
       })),
     },
+    ...(reviews.length
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1),
+            reviewCount: reviews.length,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: reviews.slice(0, 10).map((r) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: r.name },
+            datePublished: r.createdAt.slice(0, 10),
+            reviewBody: r.body,
+            reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+          })),
+        }
+      : {}),
   };
 }
 

@@ -5,4 +5,5 @@ export const TAGS = {
   content: "content",
   redirects: "redirects",
   reviews: "reviews",
+  orders: "orders",
 } as const;

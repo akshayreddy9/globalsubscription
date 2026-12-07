@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { NavLinks, NavList } from "@/components/admin/nav";
+import { isAdmin } from "@/lib/admin/auth";
+import { openCounts, orderStats } from "@/lib/db/ops";
 import { logoutAction } from "@/lib/admin/actions";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getSettings } from "@/lib/data";
@@ -13,7 +15,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
         <div className="mt-7 flex-1 overflow-y-auto">
           <p className="mb-2 px-3 font-mono text-[10px] tracking-[0.2em] text-fg-3 uppercase">Manage</p>
           <Suspense fallback={<NavList pathname={null} variant="side" />}>
-            <NavLinks variant="side" />
+            <CountedNav variant="side" />
           </Suspense>
         </div>
         <div className="grid gap-1 border-t border-white/[0.06] pt-4">
@@ -43,7 +45,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
             </form>
           </div>
           <Suspense fallback={<NavList pathname={null} variant="top" />}>
-            <NavLinks variant="top" />
+            <CountedNav variant="top" />
           </Suspense>
         </header>
         <main id="main" className="mx-auto w-full max-w-[1180px] flex-1 px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
@@ -54,6 +56,13 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
       </div>
     </div>
   );
+}
+
+/** Navigation with "needs attention" counts (new orders, reviews waiting, open requests). */
+async function CountedNav({ variant }: { variant: "side" | "top" }) {
+  if (!(await isAdmin())) return <NavList pathname={null} variant={variant} />;
+  const [stats, open] = await Promise.all([orderStats(), openCounts()]);
+  return <NavLinks variant={variant} counts={{ "/admin/orders": stats.newCount, "/admin/reviews": open.pendingReviews, "/admin/requests": open.openRequests }} />;
 }
 
 /** Verifies the session on the server before any admin page renders. */
