@@ -11,22 +11,26 @@ import { mkdirSync } from "node:fs";
 
 const DEFAULT_URL = "file:data/store.db";
 
+/** DATABASE_URL, or the names Vercel's Turso integration sets (TURSO_DATABASE_URL / TURSO_AUTH_TOKEN). */
+const dbUrl = () => process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || DEFAULT_URL;
+const dbToken = () => process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN || undefined;
+
 let client: Client | null = null;
 let ready: Promise<void> | null = null;
 
 function connect(): Client {
   if (client) return client;
-  const url = process.env.DATABASE_URL || DEFAULT_URL;
+  const url = dbUrl();
   if (url.startsWith("file:")) {
     const path = url.slice("file:".length);
     const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     if (dir) mkdirSync(dir, { recursive: true });
   }
-  client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || undefined });
+  client = createClient({ url, authToken: dbToken() });
   return client;
 }
 
-const isFile = () => (process.env.DATABASE_URL || DEFAULT_URL).startsWith("file:");
+const isFile = () => dbUrl().startsWith("file:");
 
 /** Returns a connected client with the schema in place and first-run data seeded. */
 export async function db(): Promise<Client> {
