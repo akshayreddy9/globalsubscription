@@ -10,6 +10,7 @@ export const NAV = [
   { group: "Sales", href: "/admin/reviews", label: "Reviews", d: "m12 3 2.7 5.5 6 .9-4.4 4.2 1 6L12 16.8 6.7 19.6l1-6L3.3 9.4l6-.9L12 3Z" },
   { group: "Sales", href: "/admin/requests", label: "Requests", d: "M4 5h16v11H8l-4 4V5Zm5 5h6" },
   { group: "Sales", href: "/admin/coupons", label: "Coupons", d: "M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Zm6 0v10" },
+  { group: "Sales", href: "/admin/resellers", label: "Resellers", d: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5 9a5 5 0 0 1 10 0M16 4.5a3 3 0 0 1 0 6M18 14.5a5 5 0 0 1 3 5.5" },
   { group: "Catalog", href: "/admin/products", label: "Products", d: "M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 0v18M4 7l8 4 8-4" },
   { group: "Catalog", href: "/admin/categories", label: "Categories", d: "M4 6h16M4 12h16M4 18h10" },
   { group: "Store", href: "/admin/settings", label: "Store settings", d: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-4l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" },

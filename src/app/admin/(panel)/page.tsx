@@ -40,7 +40,7 @@ export default async function Dashboard() {
   const pct = Math.round((doneCount / checks.length) * 100);
 
   const tiles = [
-    { label: "New orders", value: String(stats.newCount), sub: stats.awaiting ? `${stats.awaiting} awaiting payment` : "Nothing awaiting payment", href: "/admin/orders?status=new", accent: stats.newCount ? "from-lime/30" : "from-lime/10" },
+    { label: "New orders", value: String(stats.newCount), sub: [stats.toDeliver ? `${stats.toDeliver} paid, to deliver` : "", stats.awaiting ? `${stats.awaiting} awaiting payment` : ""].filter(Boolean).join(" · ") || "Nothing waiting", href: stats.toDeliver && !stats.newCount ? "/admin/orders?status=paid" : "/admin/orders?status=new", accent: stats.newCount + stats.toDeliver ? "from-lime/30" : "from-lime/10" },
     { label: "Paid, last 30 days", value: formatUsd(stats.paid30Cents), sub: `${stats.orders30} orders · ${stats.delivered} delivered all-time`, href: "/admin/orders", accent: "from-good/20" },
     { label: "Needs a reply", value: String(open.pendingReviews + open.openRequests), sub: `${open.pendingReviews} reviews · ${open.openRequests} requests`, href: open.pendingReviews ? "/admin/reviews" : "/admin/requests", accent: open.pendingReviews + open.openRequests ? "from-coral/30" : "from-sky/15" },
     { label: "Live products", value: String(live.length), sub: `${outOfStock.length} plan(s) out of stock · ${categories.length} categories · ${Object.keys(redirects).length} redirects`, href: "/admin/products", accent: "from-[#b48cff]/25" },

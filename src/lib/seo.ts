@@ -18,6 +18,7 @@ export const paths = {
   policy: (slug: string) => `/policies/${slug}`,
   request: () => "/request",
   about: () => "/about",
+  resellers: () => "/resellers",
 };
 
 export function absoluteUrl(path: string): string {

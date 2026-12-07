@@ -5,6 +5,7 @@ import { Badge, PageTitle } from "@/components/admin/kit";
 import { OrderPanel } from "@/components/admin/order-panel";
 import { readOrder } from "@/lib/db/ops";
 import { readSettings } from "@/lib/db/repo";
+import { apiOrderFor } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { statusInfo } from "@/lib/orders/pricing";
 import { absoluteUrl } from "@/lib/seo";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Order" };
 
 export default async function OrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
-  const [order, settings] = await Promise.all([readOrder(id), readSettings()]);
+  const [order, settings, api] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id)]);
   if (!order) notFound();
   const info = statusInfo[order.status];
   const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -59,7 +60,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
               </div>
               {order.discountCents > 0 && (
                 <div className="flex justify-between text-good">
-                  <dt>Coupon {order.coupon}</dt>
+                  <dt>{api ? "Reseller discount" : `Coupon ${order.coupon}`}</dt>
                   <dd className="font-mono">−{formatUsd(order.discountCents)}</dd>
                 </div>
               )}
@@ -70,8 +71,42 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
             </dl>
           </section>
 
+          {api && (
+            <section className="rounded-2xl border border-sky/25 bg-sky/[0.05] p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-sans text-base font-bold tracking-normal">Reseller API order #{api.num}</h2>
+                {api.refunded && <Badge tone="warn">Charge returned to balance</Badge>}
+              </div>
+              <p className="mt-1 text-xs text-fg-3">Paid from the reseller&apos;s balance. Deliver it, add the delivery details on the right, then mark it Delivered — the reseller&apos;s system picks the status up automatically.</p>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-fg-3">Reseller</dt>
+                  <dd className="mt-0.5 font-semibold">
+                    <Link href={`/admin/resellers/${api.resellerId}`} className="hover:text-lime">
+                      {api.resellerName}
+                    </Link>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-fg-3">Activate for (customer account)</dt>
+                  <dd className="mt-0.5 font-mono font-semibold break-all text-lime">{api.link}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-fg-3">Charged to reseller</dt>
+                  <dd className="mt-0.5 font-mono font-semibold">{formatUsd(api.chargeCents)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-fg-3">Service · quantity</dt>
+                  <dd className="mt-0.5 font-mono font-semibold">
+                    #{api.serviceNum} · {api.quantity}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          )}
+
           <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
-            <h2 className="font-sans text-base font-bold tracking-normal">Customer</h2>
+            <h2 className="font-sans text-base font-bold tracking-normal">{api ? "Reseller contact" : "Customer"}</h2>
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
               {(
                 [
@@ -95,7 +130,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
             )}
           </section>
         </div>
-        <OrderPanel key={order.id} order={order} storeName={settings.name} reviewUrl={order.reviewToken ? absoluteUrl(`/review?t=${order.reviewToken}`) : null} />
+        <OrderPanel key={order.id} order={order} isApi={Boolean(api)} storeName={settings.name} reviewUrl={order.reviewToken ? absoluteUrl(`/review?t=${order.reviewToken}`) : null} />
       </div>
     </>
   );

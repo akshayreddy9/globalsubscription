@@ -53,6 +53,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 | Reviews | Approve, hide, reply to or delete reviews. Only published reviews show on the site and in search results |
 | Requests | Back-in-stock alerts grouped by product, and "wanted service" requests |
 | Coupons | Percent or fixed-amount codes with minimum order, usage limit and expiry |
+| Resellers | Reseller API accounts: create a key, set their discount, add or remove prepaid balance, pause access, replace a leaked key, see their orders and balance history |
 | Products | Add / edit / hide / delete / reorder; plans and prices; one-click stock per plan; colours, badge, delivery, countries, FAQs, related items, SEO title and description |
 | Categories | Names, intro text, colours, SEO, FAQs, order |
 | Store settings | Name, legal details, About text, **email / WhatsApp / Telegram**, team hours, homepage headline, announcement bar, social and review links, payment methods, order prefix, currency rates, preview mode |
@@ -63,6 +64,17 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 **Set-up:** add `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` (32+ random characters) to `.env.local` — see `.env.example`. Sign-in is limited to 5 wrong attempts per 15 minutes, sessions last 12 hours, and every admin action re-checks the session on the server.
 
 **Data:** stored in SQLite at `data/store.db` (created and filled with the sample catalog on first run; git-ignored). In production set `DATABASE_URL` / `DATABASE_AUTH_TOKEN` to a hosted libSQL database such as Turso so data survives redeploys. The files `src/config/*.ts`, `src/lib/catalog/seed.ts` and `src/lib/content.ts` are now only first-run defaults.
+
+## Reseller API
+
+Other stores and reseller panels can import your services and send their orders to you automatically.
+
+1. In **Admin → Resellers**, create a reseller. You get an API key (shown once — only a SHA-256 fingerprint is stored) and your API URL, `https://<your-domain>/api/v2`. Send both to the reseller.
+2. When they pay you, add the amount to their balance. API orders are paid from that balance at your price minus their discount.
+3. They add you as a provider in their panel. The API uses the standard reseller-panel format: `POST` with `key` and `action` = `services` | `add` | `status` | `balance`.
+4. Their orders appear in **Orders** as *Paid — delivering*, with a "Reseller API order" box showing who to activate. Write the activation details in **Delivery details** and mark it delivered — their panel then sees `Completed` plus the details. Cancelling or refunding an API order returns the charge to their balance (once).
+
+Public docs for resellers are at `/resellers` (linked in the footer). Keys are rate-limited to 120 requests a minute, wrong keys to 30 tries an hour per address, and keys are accepted only in POST bodies so they don't end up in logs.
 
 ## SEO
 
@@ -76,7 +88,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 ## Tests
 
-`npm test` runs 50 tests covering:
+`npm test` runs 59 tests covering:
 - catalog integrity: unique IDs, prices that rise with duration, no password requests in copy
 - savings maths
 - availability rules
@@ -88,6 +100,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 - order pricing, coupons, order numbers, the review-link lifecycle and rate limits
 - instant-search matching
 - robots.txt rules
+- the reseller API: pricing, key format, services, orders paid from the balance, status per reseller, delivery details and refund-once
 
 The whole flow was also checked end to end in a real browser on a production build: product → cart → coupon → saved order → tracking → admin marks it delivered → customer review → admin publishes it → rating on the product page; plus every admin page, stock changes regenerating store pages, and phone-width layouts.
 

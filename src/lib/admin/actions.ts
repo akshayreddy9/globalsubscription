@@ -7,6 +7,9 @@ import type { Category } from "@/lib/catalog/types";
 import { categorySchema, contentSchema, issuesToErrors, policySchema, productSchema, slugSchema, toProduct } from "@/lib/catalog/schema";
 import * as ops from "@/lib/db/ops";
 import * as repo from "@/lib/db/repo";
+import * as resellers from "@/lib/db/resellers";
+import { MAX_DISCOUNT_PCT, refundsReseller } from "@/lib/reseller/logic";
+import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo, type OrderStatus } from "@/lib/orders/pricing";
 import { clearRouteIndex } from "@/lib/route-index";
 import { siteSettingsSchema } from "@/lib/settings/schema";
@@ -188,16 +191,79 @@ export async function deleteRedirectAction(from: string): Promise<ActionResult> 
 
 /* ---------- Orders ---------- */
 
-export async function updateOrderAction(id: string, patch: { status?: string; adminNote?: string }): Promise<ActionResult> {
+export async function updateOrderAction(id: string, patch: { status?: string; adminNote?: string; delivery?: string }): Promise<ActionResult> {
   await requireAdmin();
   if (patch.status !== undefined && !isOrderStatus(patch.status)) return fail("Unknown status.");
   if (patch.adminNote !== undefined && patch.adminNote.length > 2000) return fail("Note is too long.", "adminNote");
-  const order = await ops.updateOrder(String(id), { status: patch.status as OrderStatus | undefined, adminNote: patch.adminNote });
+  if (patch.delivery !== undefined && patch.delivery.length > 2000) return fail("Delivery details are too long.", "delivery");
+  const order = await ops.updateOrder(String(id), {
+    status: patch.status as OrderStatus | undefined,
+    adminNote: patch.adminNote,
+    delivery: patch.delivery === undefined ? undefined : patch.delivery.trim() || null,
+  });
   if (!order) return fail("This order no longer exists.");
+  // A cancelled or refunded reseller order gives the reseller their balance back (only once).
+  const refunded = refundsReseller(order.status) ? await resellers.refundApiOrder(order.id) : 0;
   // Paid/delivered orders feed the product page counters.
   updateTag(TAGS.orders);
   refresh();
-  return { ok: true, message: patch.status ? `Marked as ${statusInfo[order.status].label.toLowerCase()}.` : "Note saved." };
+  const message = patch.status ? `Marked as ${statusInfo[order.status].label.toLowerCase()}.` : patch.delivery !== undefined ? "Delivery details saved." : "Note saved.";
+  return { ok: true, message: refunded ? `${message} ${formatUsd(refunded)} returned to the reseller's balance.` : message };
+}
+
+/* ---------- Resellers ---------- */
+
+const resellerSchema = z.object({
+  name: z.string().trim().min(2, "Enter a name").max(80),
+  contact: z.string().trim().min(3, "Add an email or WhatsApp number").max(120),
+  note: z.string().trim().max(500).optional(),
+  discountPct: z.number().int().min(0).max(MAX_DISCOUNT_PCT, `Discount can be at most ${MAX_DISCOUNT_PCT}%`),
+  active: z.boolean().optional(),
+});
+
+export type ResellerResult = ActionResult | { ok: true; message: string; id: string; key: string };
+
+export async function createResellerAction(input: unknown): Promise<ResellerResult> {
+  await requireAdmin();
+  const parsed = resellerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const { id, key } = await resellers.createReseller({ name: parsed.data.name, contact: parsed.data.contact, note: parsed.data.note || null, discountPct: parsed.data.discountPct });
+  refresh();
+  return { ok: true, message: "Reseller created. Copy the API key now — it won't be shown again.", id: String(id), key };
+}
+
+export async function updateResellerAction(id: number, input: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = resellerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const ok = await resellers.updateReseller(Number(id), { name: parsed.data.name, contact: parsed.data.contact, note: parsed.data.note || null, discountPct: parsed.data.discountPct, active: parsed.data.active ?? true });
+  if (!ok) return fail("This reseller no longer exists.");
+  refresh();
+  return { ok: true, message: "Saved." };
+}
+
+export async function rotateResellerKeyAction(id: number): Promise<ResellerResult> {
+  await requireAdmin();
+  const key = await resellers.rotateKey(Number(id));
+  if (!key) return fail("This reseller no longer exists.");
+  refresh();
+  return { ok: true, message: "New key created. The old key stopped working. Copy it now — it won't be shown again.", id: String(id), key };
+}
+
+const balanceSchema = z.object({
+  amountCents: z.number().int().refine((v) => v !== 0, "Enter an amount").refine((v) => Math.abs(v) <= 10_000_000, "That amount is too large"),
+  kind: z.enum(["topup", "adjust"]),
+  note: z.string().trim().max(200).optional(),
+});
+
+export async function adjustResellerBalanceAction(id: number, input: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = balanceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const res = await resellers.adjustBalance(Number(id), parsed.data.amountCents, parsed.data.kind, parsed.data.note || null);
+  if (!res.ok) return fail(res.error, "amountCents");
+  refresh();
+  return { ok: true, message: `Balance is now ${formatUsd(res.balanceCents)}.` };
 }
 
 /* ---------- Reviews ---------- */
