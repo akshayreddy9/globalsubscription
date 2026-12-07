@@ -7,8 +7,8 @@ import { AvailabilityList } from "@/components/prefs";
 import { ProductGrid } from "@/components/product-card";
 import { Breadcrumbs, FaqList, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
 import { site } from "@/config/site";
-import { bestSaving, deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts } from "@/lib/catalog";
-import { breadcrumbLd, paths, productDescription, productLd } from "@/lib/seo";
+import { deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts } from "@/lib/catalog";
+import { breadcrumbLd, faqLd, paths, productDescription, productLd, productTitle } from "@/lib/seo";
 
 export async function generateStaticParams() {
   return (await listProducts()).map((p) => ({ slug: p.slug }));
@@ -23,8 +23,7 @@ async function resolve(params: PageProps<"/product/[slug]">["params"]) {
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   const { product } = await resolve(params);
-  const saving = bestSaving(product);
-  const title = `Buy ${product.title}${saving ? ` — Save up to ${saving}%` : ""}`;
+  const title = productTitle(product);
   const description = productDescription(product);
   return {
     title,
@@ -48,11 +47,12 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     <div className="container-x pt-8">
       <JsonLd data={breadcrumbLd(crumbs)} />
       <JsonLd data={productLd(product, category)} />
+      <JsonLd data={faqLd([...product.faqs, ...category.faqs])} />
       <Breadcrumbs items={crumbs.map((c, i) => ({ name: c.name, href: i < crumbs.length - 1 ? c.path : undefined }))} />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_460px] lg:gap-x-12 lg:gap-y-14">
         <div className="lg:col-start-1">
-          <div className="mx-auto max-w-md lg:mx-0 lg:max-w-none">
+          <div className="mx-auto max-w-md max-lg:hidden lg:mx-0 lg:max-w-none">
             <div className="relative">
               <div aria-hidden className="absolute inset-6 -z-10 rounded-full opacity-40 blur-3xl" style={{ background: product.art.from }} />
               <div className="[&>div]:aspect-[16/10] [&>div]:rounded-[28px] [&>div]:text-4xl sm:[&>div]:text-6xl">
@@ -60,7 +60,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
               </div>
             </div>
           </div>
-          <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:mt-5">
             {(
               [
                 ["key", "Account", "Your own"],
@@ -80,8 +80,12 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           </ul>
         </div>
 
-        <aside aria-label="Choose a plan" className="lg:sticky lg:top-32 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        {/* On phones the plan picker comes first, so price and plans are visible without scrolling. */}
+        <aside aria-label="Choose a plan" className="max-lg:order-first lg:sticky lg:top-32 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
           <div className="card p-6 sm:p-7">
+            <div className="mb-5 lg:hidden">
+              <ProductArt product={product} size="banner" label={category.name} />
+            </div>
             <p className="eyebrow">{product.brand}</p>
             <h1 className="mt-2 text-3xl font-bold">{product.title}</h1>
             <p className="mt-3 leading-relaxed text-fg-2">{product.tagline}</p>
@@ -91,7 +95,12 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           </div>
           <p className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-fg-3">
             <Icon name="shield" className="size-4 shrink-0" />
-            {site.name} is an independent reseller and isn&apos;t affiliated with {product.brand}.
+            <span>
+              {site.name} is an independent reseller and isn&apos;t affiliated with {product.brand}.{" "}
+              <Link href={`${paths.help()}#safe`} className="font-semibold text-fg-2 underline underline-offset-2 hover:text-lime">
+                Is this safe?
+              </Link>
+            </span>
           </p>
         </aside>
 

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ChatFab } from "@/components/chat-fab";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { site } from "@/config/site";
 import { fontVariables } from "./fonts";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <SiteFooter />
+        <ChatFab />
       </body>
     </html>
   );

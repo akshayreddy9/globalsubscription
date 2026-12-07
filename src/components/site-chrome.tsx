@@ -55,8 +55,8 @@ export async function SiteHeader() {
         </div>
       </div>
       <header className="sticky top-0 z-40 border-b border-edge bg-night/85 backdrop-blur-xl">
-        <div className="container-x flex h-16 items-center gap-3 sm:gap-6">
-          <Link href={paths.home()} className="shrink-0" aria-label={`${site.name} home`}>
+        <div className="container-x flex h-16 items-center gap-2 sm:gap-6">
+          <Link href={paths.home()} className="min-w-0 shrink" aria-label={`${site.name} home`}>
             <Logo name={site.name} />
           </Link>
           <div className="hidden flex-1 md:block">
@@ -64,7 +64,7 @@ export async function SiteHeader() {
               <SearchForm />
             </div>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Link href={paths.shop()} aria-label="Search subscriptions" className="grid size-10 place-items-center rounded-full border border-edge bg-panel md:hidden">
               <Icon name="search" className="size-4" />
             </Link>

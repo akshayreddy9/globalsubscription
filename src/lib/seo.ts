@@ -27,7 +27,30 @@ export function absoluteUrl(path: string): string {
 type JsonLd = Record<string, unknown>;
 
 export function organizationLd(): JsonLd {
-  return { "@context": "https://schema.org", "@type": "Organization", name: site.name, url: site.url, email: site.contact.email };
+  const sameAs = [...site.socials.map((s) => s.url), site.reviewsUrl].filter(Boolean);
+  const contactPoint = [
+    { "@type": "ContactPoint", contactType: "customer support", email: site.contact.email, availableLanguage: ["English"] },
+    ...(site.contact.whatsapp ? [{ "@type": "ContactPoint", contactType: "customer support", telephone: `+${site.contact.whatsapp}`, availableLanguage: ["English"] }] : []),
+  ];
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: site.name,
+    url: site.url,
+    logo: absoluteUrl("/logo.png"),
+    email: site.contact.email,
+    contactPoint,
+    ...(sameAs.length ? { sameAs } : {}),
+  };
+}
+
+export function faqLd(faqs: { q: string; a: string }[]): JsonLd | null {
+  if (faqs.length === 0) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
 }
 
 export function websiteLd(): JsonLd {
@@ -64,6 +87,8 @@ export function productLd(product: Product, category: Category): JsonLd {
     category: category.name,
     sku: product.id,
     url: absoluteUrl(paths.product(product.slug)),
+    // Generated share image (src/app/product/[slug]/opengraph-image.tsx); Product rich results need one.
+    image: absoluteUrl(`${paths.product(product.slug)}/opengraph-image`),
     offers: {
       "@type": "AggregateOffer",
       priceCurrency: "USD",
@@ -72,8 +97,41 @@ export function productLd(product: Product, category: Category): JsonLd {
       offerCount: product.plans.length,
       availability: isInStock(product) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       seller: { "@type": "Organization", name: site.name },
+      offers: product.plans.map((plan) => ({
+        "@type": "Offer",
+        name: `${product.title} — ${plan.label}`,
+        sku: plan.id,
+        price: centsToDecimal(plan.priceCents),
+        priceCurrency: "USD",
+        availability: plan.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        url: absoluteUrl(paths.product(product.slug)),
+      })),
     },
   };
+}
+
+/**
+ * Search title: "<Product> — <durations> from <price> | Own Account", trimmed to fit ~60
+ * characters once the "| <Store>" template suffix is added. Durations and price are words
+ * people actually search ("1 year", "price").
+ */
+export function productTitle(product: Product): string {
+  const plans = product.plans.filter((p) => p.inStock).length ? product.plans.filter((p) => p.inStock) : product.plans;
+  const from = formatUsd(cheapestPlan(product).priceCents);
+  const months = plans.map((p) => p.months).filter((m): m is number => Boolean(m));
+  const durations = months.length
+    ? months.length === 1
+      ? months[0] % 12 === 0 ? `${months[0] / 12} Year` : `${months[0]} Month`
+      : `${months.slice(0, -1).join(", ")} & ${months.at(-1)} Months`
+    : "";
+  const budget = 60 - ` | ${site.name}`.length;
+  const candidates = [
+    durations && `${product.title} ${durations} from ${from} | Own Account`,
+    `${product.title} from ${from} | Own Account`,
+    `${product.title} from ${from}`,
+    product.title,
+  ].filter(Boolean) as string[];
+  return candidates.find((t) => t.length <= budget) ?? product.title;
 }
 
 export function itemListLd(products: Product[]): JsonLd {
@@ -86,5 +144,7 @@ export function itemListLd(products: Product[]): JsonLd {
 
 export function productDescription(product: Product): string {
   const from = isInStock(product) ? ` From ${formatUsd(cheapestPlan(product).priceCents)}.` : "";
+  const full = `${product.tagline}${from} Own account, no password, full-term warranty.`;
+  if (full.length <= 160) return full;
   return `${product.tagline}${from}`.slice(0, 160);
 }

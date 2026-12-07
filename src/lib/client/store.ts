@@ -108,23 +108,32 @@ function saveCart(lines: CartLine[]) {
 
 export const MAX_QTY = 10;
 
-export function addToCart(slug: string, planId: string, qty = 1) {
+/**
+ * Adds a plan to the cart. `maxQty` is 1 for plans activated on the buyer's own account
+ * (buying two of those makes no sense); gift cards and keys allow up to MAX_QTY.
+ */
+export function addToCart(slug: string, planId: string, qty = 1, maxQty = MAX_QTY) {
   const lines = loadCart();
   const existing = lines.find((l) => l.slug === slug && l.planId === planId);
   saveCart(
     existing
-      ? lines.map((l) => (l === existing ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l))
-      : [...lines, { slug, planId, qty: Math.min(MAX_QTY, qty) }],
+      ? lines.map((l) => (l === existing ? { ...l, qty: Math.min(maxQty, l.qty + qty) } : l))
+      : [...lines, { slug, planId, qty: Math.min(maxQty, qty) }],
   );
 }
 
-export function setLineQty(slug: string, planId: string, qty: number) {
+export function setLineQty(slug: string, planId: string, qty: number, maxQty = MAX_QTY) {
   const lines = loadCart();
   saveCart(
     qty <= 0
       ? lines.filter((l) => !(l.slug === slug && l.planId === planId))
-      : lines.map((l) => (l.slug === slug && l.planId === planId ? { ...l, qty: Math.min(MAX_QTY, qty) } : l)),
+      : lines.map((l) => (l.slug === slug && l.planId === planId ? { ...l, qty: Math.min(maxQty, qty) } : l)),
   );
+}
+
+/** Duration plans go on one account, so they're limited to one per cart line. */
+export function maxQtyFor(plan: { months?: number }): number {
+  return plan.months ? 1 : MAX_QTY;
 }
 
 export function clearCart() {

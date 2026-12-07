@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ProductGrid } from "@/components/product-card";
 import { CountryChecker, Price, SupportStatus } from "@/components/prefs";
+import { SafetySection } from "@/components/safety";
 import { SearchForm } from "@/components/site-chrome";
 import { FaqList, Icon, JsonLd, ProductArt, SectionHeading, type IconName } from "@/components/ui";
 import { CURRENCIES } from "@/config/currencies";
 import { site } from "@/config/site";
-import { bestSaving, cheapestPlan, filterAndSort, listCategories, listProducts, type Product } from "@/lib/catalog";
+import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, type Product } from "@/lib/catalog";
 import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
 import { homeFaqs } from "@/lib/content";
-import { organizationLd, paths, websiteLd } from "@/lib/seo";
+import { faqLd, organizationLd, paths, websiteLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: { absolute: `Premium Subscriptions at Fair Prices, Worldwide | ${site.name}` },
@@ -21,7 +22,7 @@ export default async function HomePage() {
   const [all, categories] = await Promise.all([listProducts(), listCategories()]);
   const sorted = filterAndSort(all);
   const featured = sorted.filter((p) => p.featured).slice(0, 8);
-  const heroCards = featured.slice(0, 4);
+  const heroCards = featured.filter(isInStock).slice(0, 4);
   const topSaving = Math.max(0, ...all.map((p) => bestSaving(p) ?? 0));
   const brands = [...new Set(all.map((p) => p.brand))];
 
@@ -29,6 +30,7 @@ export default async function HomePage() {
     <>
       <JsonLd data={organizationLd()} />
       <JsonLd data={websiteLd()} />
+      <JsonLd data={faqLd(homeFaqs)} />
 
       {/* Hero */}
       <section className="relative isolate overflow-hidden">
@@ -53,21 +55,44 @@ export default async function HomePage() {
             <div className="mt-9 max-w-xl">
               <SearchForm size="lg" />
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-fg-2">
-              {[
-                ["key", "Your own account"],
-                ["bolt", "Delivery in minutes"],
-                ["refresh", "Full-term warranty"],
-              ].map(([icon, text]) => (
-                <span key={text} className="inline-flex items-center gap-2">
-                  <Icon name={icon as IconName} className="size-4 text-lime" />
-                  {text}
+            <p className="mt-4 text-sm text-fg-3">
+              Popular:{" "}
+              {heroCards.slice(0, 3).map((p, i) => (
+                <span key={p.id}>
+                  {i > 0 && ", "}
+                  <Link href={paths.product(p.slug)} className="text-fg-2 underline-offset-4 hover:text-lime hover:underline">
+                    {p.title}
+                  </Link>
                 </span>
               ))}
-            </div>
+            </p>
           </div>
-          <HeroStack products={heroCards} />
+          <HeroPicks products={heroCards} />
         </div>
+      </section>
+
+      {/* Trust bar — only claims the business actually guarantees */}
+      <section aria-label="Why customers trust us" className="border-y border-edge bg-panel/50">
+        <ul className="container-x grid grid-cols-2 gap-x-6 gap-y-5 py-6 text-sm lg:grid-cols-4">
+          {(
+            [
+              ["key", "Your own account", "No shared logins, no passwords"],
+              ["refresh", "Full-term warranty", "Fixed, replaced or refunded per day"],
+              ["lock", "Pay after we confirm", "Secure payment link, no surprises"],
+              ["bolt", "~15 min delivery", "During team hours, in your time zone"],
+            ] as [IconName, string, string][]
+          ).map(([icon, title, body]) => (
+            <li key={title} className="flex items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-lime/10 text-lime">
+                <Icon name={icon} className="size-4" />
+              </span>
+              <span>
+                <span className="block font-semibold text-fg">{title}</span>
+                <span className="block text-xs text-fg-3">{body}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* Brand marquee */}
@@ -242,6 +267,11 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Is this safe? */}
+      <div className="container-x pt-28">
+        <SafetySection />
+      </div>
+
       {/* FAQ */}
       <section aria-labelledby="faq" className="container-x grid gap-10 pt-28 lg:grid-cols-[1fr_1.6fr]">
         <div>
@@ -284,19 +314,42 @@ export default async function HomePage() {
   );
 }
 
-function HeroStack({ products }: { products: Product[] }) {
-  const placement = ["left-0 top-6 -rotate-6", "right-0 top-0 rotate-[5deg]", "left-6 bottom-0 rotate-[3deg]", "right-4 bottom-8 -rotate-3"];
+/**
+ * "Popular now" tiles. Each tile's label and price describe the same plan (the cheapest
+ * in-stock one), and only in-stock products are shown.
+ */
+function HeroPicks({ products }: { products: Product[] }) {
   return (
-    <div aria-hidden className="relative mx-auto h-[400px] w-full max-w-[460px] sm:h-[460px]">
-      {products.map((p, i) => (
-        <div key={p.id} className={`absolute w-[58%] ${placement[i]} rounded-[22px] border border-white/10 bg-panel/90 p-2 shadow-2xl shadow-black/60 backdrop-blur`}>
-          <ProductArt product={p} label={p.plans.at(-1)?.label} />
-          <div className="flex items-center justify-between px-2 pt-3 pb-1">
-            <span className="truncate text-sm font-semibold">{p.title}</span>
-            <Price cents={cheapestPlan(p).priceCents} className="font-mono text-sm text-lime" />
-          </div>
-        </div>
-      ))}
+    <div className="relative">
+      <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-lime/10 via-transparent to-[#7c5cff]/15 blur-2xl" />
+      <div className="flex items-center justify-between pb-3">
+        <p className="eyebrow">Popular now</p>
+        <Link href={paths.shop()} className="text-xs font-semibold text-fg-2 hover:text-lime">
+          See all →
+        </Link>
+      </div>
+      <ul className="grid grid-cols-2 gap-3">
+        {products.map((p, i) => {
+          const plan = cheapestPlan(p);
+          return (
+            <li key={p.id} className={i % 2 === 1 ? "sm:translate-y-6" : ""}>
+              <Link
+                href={paths.product(p.slug)}
+                className="group block rounded-[22px] border border-white/10 bg-panel/90 p-2 shadow-2xl shadow-black/50 backdrop-blur transition duration-200 hover:-translate-y-1 hover:border-lime/50"
+              >
+                <ProductArt product={p} label={plan.label} />
+                <div className="px-2 pt-3 pb-1.5">
+                  <span className="line-clamp-2 min-h-10 text-sm leading-tight font-semibold group-hover:text-lime">{p.title}</span>
+                  <span className="mt-1 flex items-baseline justify-between gap-2">
+                    <span className="text-[11px] text-fg-3">{plan.label}</span>
+                    <Price cents={plan.priceCents} className="font-mono text-sm font-semibold text-lime" />
+                  </span>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

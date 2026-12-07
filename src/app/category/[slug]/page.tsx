@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Listing, parseListingState } from "@/components/listing";
 import { Breadcrumbs, FaqList, JsonLd, PageHeader } from "@/components/ui";
 import { filterAndSort, getCategory, listCategories, listProducts } from "@/lib/catalog";
-import { breadcrumbLd, itemListLd, paths } from "@/lib/seo";
+import { breadcrumbLd, faqLd, itemListLd, paths } from "@/lib/seo";
 
 export async function generateStaticParams() {
   return (await listCategories()).map((c) => ({ slug: c.slug }));
@@ -40,6 +40,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
     <>
       <JsonLd data={breadcrumbLd(crumbs)} />
       <JsonLd data={itemListLd(filterAndSort(all, { category: category.slug }))} />
+      <JsonLd data={faqLd(category.faqs)} />
       <div className="relative isolate">
         <div aria-hidden className="absolute -top-32 left-1/4 -z-10 size-[30rem] rounded-full opacity-20 blur-[110px]" style={{ background: category.hue }} />
         <PageHeader eyebrow={category.blurb} title={category.name} intro={category.intro}>

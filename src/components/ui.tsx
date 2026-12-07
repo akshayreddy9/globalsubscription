@@ -47,12 +47,13 @@ export function Logo({ name }: { name: string }) {
 }
 
 /** Poster-style product artwork built from brand colours and type — never third-party logos. */
-export function ProductArt({ product, size = "card", label }: { product: Product; size?: "card" | "hero" | "mini"; label?: string }) {
+export function ProductArt({ product, size = "card", label }: { product: Pick<Product, "art" | "brand">; size?: "card" | "hero" | "mini" | "banner"; label?: string }) {
   const { from, to, ink } = product.art;
   const dims = {
     mini: "size-14 rounded-xl text-[10px]",
     card: "aspect-[16/10] rounded-[14px] text-base sm:text-lg",
     hero: "aspect-square rounded-[24px] text-3xl sm:text-4xl",
+    banner: "h-24 w-full rounded-[16px] text-2xl",
   }[size];
   return (
     <div

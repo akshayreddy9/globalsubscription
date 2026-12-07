@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { countryName } from "@/config/countries";
 import { site } from "@/config/site";
 import { perMonthCents, savingPercent, type Product } from "@/lib/catalog";
-import { addToCart, clearCart, MAX_QTY, setLineQty, useCart, usePrefs } from "@/lib/client/store";
+import { addToCart, clearCart, maxQtyFor, setLineQty, useCart, usePrefs } from "@/lib/client/store";
 import { formatEstimate } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
 import { ChannelButtons, Field } from "./channels";
@@ -29,9 +29,24 @@ export function PlanPicker({ product }: { product: Product }) {
   const router = useRouter();
   const [planId, setPlanId] = useState(product.plans.find((p) => p.inStock)?.id ?? product.plans[0].id);
   const [added, setAdded] = useState(false);
+  const [toast, setToast] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const actionsVisible = useInView(actionsRef);
   const plan = product.plans.find((p) => p.id === planId)!;
   const here = useAvailableHere(product.availability);
   const blocked = !plan.inStock || here === false;
+  const max = maxQtyFor(plan);
+
+  function add() {
+    addToCart(product.slug, plan.id, 1, max);
+    setAdded(true);
+    setToast(true);
+    window.setTimeout(() => setAdded(false), 2500);
+  }
+  function buyNow() {
+    addToCart(product.slug, plan.id, 1, max);
+    router.push("/cart");
+  }
 
   return (
     <div>
@@ -86,34 +101,105 @@ export function PlanPicker({ product }: { product: Product }) {
         <AvailabilityBadge availability={product.availability} compact />
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          disabled={blocked}
-          onClick={() => {
-            addToCart(product.slug, plan.id);
-            setAdded(true);
-            window.setTimeout(() => setAdded(false), 2500);
-          }}
-          className="btn btn-ghost h-12"
-        >
+      <div ref={actionsRef} className="mt-5 grid grid-cols-2 gap-2.5">
+        <button type="button" disabled={blocked} onClick={add} className="btn btn-ghost h-12">
           <Icon name={added ? "check" : "cart"} className="size-4" />
           {added ? "Added" : "Add to cart"}
         </button>
-        <button
-          type="button"
-          disabled={blocked}
-          onClick={() => {
-            addToCart(product.slug, plan.id);
-            router.push("/cart");
-          }}
-          className="btn btn-primary h-12"
-        >
+        <button type="button" disabled={blocked} onClick={buyNow} className="btn btn-primary h-12">
           Buy now
           <Icon name="arrow" className="size-4" />
         </button>
       </div>
       {here === false && <p className="mt-3 text-sm text-bad">This service doesn&apos;t work in your selected country, so it can&apos;t be ordered for it.</p>}
+
+      {/* Sticky buy bar on phones, shown once the main buttons scroll out of view. */}
+      <MobileBuyBar visible={!actionsVisible && !toast} title={product.title} planLabel={plan.label} cents={plan.priceCents} disabled={blocked} onBuy={buyNow} />
+
+      {toast && <AddedPanel product={product} planLabel={plan.label} cents={plan.priceCents} onClose={() => setToast(false)} />}
+    </div>
+  );
+}
+
+/** True while the element is on screen. Starts true so server and first client render match. */
+function useInView(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { rootMargin: "0px 0px -40px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return inView;
+}
+
+function MobileBuyBar({ visible, title, planLabel, cents, disabled, onBuy }: { visible: boolean; title: string; planLabel: string; cents: number; disabled: boolean; onBuy: () => void }) {
+  // Lets the floating chat button move up while the bar is showing.
+  useEffect(() => {
+    if (visible) document.body.dataset.buybar = "on";
+    else delete document.body.dataset.buybar;
+    return () => {
+      delete document.body.dataset.buybar;
+    };
+  }, [visible]);
+
+  return (
+    <div
+      aria-hidden={!visible}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-night/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-transform duration-200 lg:hidden ${visible ? "translate-y-0" : "pointer-events-none translate-y-full"}`}
+    >
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs text-fg-3">
+            {title} · {planLabel}
+          </p>
+          <Price cents={cents} className="font-display text-lg font-bold" />
+        </div>
+        <button type="button" tabIndex={visible ? 0 : -1} disabled={disabled} onClick={onBuy} className="btn btn-primary h-11 px-6">
+          Buy now <Icon name="arrow" className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Confirms an add-to-cart and offers the two obvious next steps. */
+function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; planLabel: string; cents: number; onClose: () => void }) {
+  const count = useCart().reduce((n, l) => n + l.qty, 0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div role="status" aria-live="polite" className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-96">
+      <div className="card animate-[rise_.2s_ease-out] border-edge-2 bg-panel-2 p-4 shadow-2xl shadow-black/60">
+        <div className="flex items-start gap-3">
+          <ProductArt product={product} size="mini" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-good">
+              <Icon name="check" className="size-4" /> Added to cart
+            </p>
+            <p className="truncate text-sm">
+              {product.title} · {planLabel}
+            </p>
+            <Price cents={cents} className="font-mono text-sm text-fg-2" />
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1 text-fg-3 hover:text-fg">
+            <Icon name="x" className="size-4" />
+          </button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onClose} className="btn btn-ghost h-10">
+            Keep shopping
+          </button>
+          <Link href="/cart" className="btn btn-primary h-10">
+            Checkout ({count})
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
@@ -203,17 +289,29 @@ export function CartView({ products }: { products: Product[] }) {
                 <Price cents={l.plan.priceCents * l.qty} className="font-mono font-semibold" />
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center rounded-full border border-edge-2" role="group" aria-label={`Quantity for ${l.product.title}`}>
-                  <button type="button" aria-label="Decrease quantity" className="grid size-9 place-items-center text-fg-2 hover:text-fg" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty - 1)}>
-                    −
-                  </button>
-                  <span className="w-8 text-center font-mono text-sm" aria-live="polite">
-                    {l.qty}
+                {maxQtyFor(l.plan) > 1 ? (
+                  <div className="flex items-center rounded-full border border-edge-2" role="group" aria-label={`Quantity for ${l.product.title}`}>
+                    <button type="button" aria-label="Decrease quantity" className="grid size-9 place-items-center text-fg-2 hover:text-fg" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty - 1)}>
+                      −
+                    </button>
+                    <span className="w-8 text-center font-mono text-sm" aria-live="polite">
+                      {l.qty}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      disabled={l.qty >= maxQtyFor(l.plan)}
+                      className="grid size-9 place-items-center text-fg-2 hover:text-fg disabled:opacity-30"
+                      onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty + 1, maxQtyFor(l.plan))}
+                    >
+                      +
+                    </button>
+                  </div>
+                ) : (
+                  <span className="chip">
+                    <Icon name="key" className="size-3.5 text-lime" /> For your own account
                   </span>
-                  <button type="button" aria-label="Increase quantity" disabled={l.qty >= MAX_QTY} className="grid size-9 place-items-center text-fg-2 hover:text-fg disabled:opacity-30" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty + 1)}>
-                    +
-                  </button>
-                </div>
+                )}
                 <div className="flex items-center gap-4">
                   <AvailabilityBadge availability={l.full.availability} compact />
                   <button type="button" className="text-sm text-fg-3 hover:text-bad" onClick={() => setLineQty(l.product.slug, l.plan.id, 0)}>

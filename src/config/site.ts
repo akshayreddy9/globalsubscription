@@ -24,4 +24,7 @@ export const site = {
 
   /** Public review profile (e.g. Trustpilot). Empty until one exists. */
   reviewsUrl: "",
-} as const;
+
+  /** Social profiles, used for Organization `sameAs` and the footer. */
+  socials: [] as { label: string; url: string }[],
+};

@@ -3,7 +3,7 @@ import { formatUsd } from "@/lib/money";
 
 export interface ResolvedLine {
   product: Pick<Product, "slug" | "title">;
-  plan: Pick<Plan, "id" | "label" | "priceCents" | "inStock">;
+  plan: Pick<Plan, "id" | "label" | "priceCents" | "inStock" | "months">;
   qty: number;
 }
 

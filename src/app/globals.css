@@ -27,6 +27,10 @@
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
   }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 @layer base {
@@ -84,6 +88,8 @@
   }
   .field {
     @apply h-11 w-full rounded-xl border border-edge-2 bg-panel-2 px-4 text-sm text-fg placeholder:text-fg-3 focus:border-lime focus:outline-none;
+    /* Keeps a field (and its validation bubble) clear of the sticky header when scrolled to. */
+    scroll-margin-top: 9rem;
   }
   .prose-store p {
     @apply mb-4 leading-relaxed text-fg-2;

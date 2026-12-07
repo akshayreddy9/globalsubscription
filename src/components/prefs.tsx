@@ -50,12 +50,19 @@ export function PrefsPicker() {
 
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} className="flex items-center gap-2 rounded-full border border-edge bg-panel px-3 py-1.5 text-xs font-semibold text-fg-2 hover:border-edge-2 hover:text-fg">
+      <button
+        type="button"
+        onClick={() => ref.current?.showModal()}
+        className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-edge bg-panel px-3 text-xs font-semibold text-fg-2 hover:border-edge-2 hover:text-fg"
+      >
         <Icon name="globe" className="size-4 text-lime" />
-        <span className="max-w-28 truncate">{label}</span>
-        <span className="text-fg-3">·</span>
+        {/* Icon + currency only on small phones, so the header never overflows. */}
+        <span className="hidden max-w-28 truncate sm:inline">{label}</span>
+        <span className="hidden text-fg-3 sm:inline">·</span>
         <span className="font-mono">{prefs.currency}</span>
-        <span className="sr-only">— change country and currency</span>
+        <span className="sr-only">
+          {label} — change country and currency
+        </span>
       </button>
       <dialog ref={ref} className="m-auto w-[min(92vw,26rem)] rounded-[var(--radius-card)] border border-edge-2 bg-panel p-0 text-fg backdrop:bg-black/70 backdrop:backdrop-blur-sm">
         <form

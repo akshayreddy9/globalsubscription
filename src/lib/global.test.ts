@@ -57,6 +57,12 @@ describe("routing", () => {
   it("404s unknown slugs and deep paths", () => {
     for (const p of ["/category/nope", "/product/nope", "/policies/nope", "/product/spotify-premium/extra", "/product"]) expect(resolveRoute(p)).toEqual({ kind: "not_found" });
   });
+  it("serves share images under existing pages only, following renames", () => {
+    expect(resolveRoute("/product/spotify-premium/opengraph-image")).toEqual({ kind: "ok" });
+    expect(resolveRoute("/category/music/opengraph-image")).toEqual({ kind: "ok" });
+    expect(resolveRoute("/product/nope/opengraph-image")).toEqual({ kind: "not_found" });
+    expect(resolveRoute("/product/youtube-premium-music/opengraph-image")).toEqual({ kind: "redirect", location: "/product/youtube-premium/opengraph-image" });
+  });
   it("redirects renamed slugs and trailing slashes", () => {
     expect(resolveRoute("/product/youtube-premium-music")).toEqual({ kind: "redirect", location: "/product/youtube-premium" });
     expect(resolveRoute("/shop/")).toEqual({ kind: "redirect", location: "/shop" });

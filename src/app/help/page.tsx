@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FaqList, Icon, PageHeader } from "@/components/ui";
+import { SafetySection } from "@/components/safety";
+import { FaqList, Icon, JsonLd, PageHeader } from "@/components/ui";
 import { listCategories } from "@/lib/catalog";
 import { homeFaqs, policies } from "@/lib/content";
-import { paths } from "@/lib/seo";
+import { faqLd, paths } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Help Centre & FAQ",
@@ -15,8 +16,12 @@ export default async function HelpPage() {
   const categories = await listCategories();
   return (
     <>
+      <JsonLd data={faqLd([...homeFaqs, ...categories.flatMap((c) => c.faqs)])} />
       <PageHeader eyebrow="Help centre" title="How can we help?" intro="Everything about ordering, activation, availability in your country, and refunds." />
-      <div className="container-x grid gap-12 pt-12 lg:grid-cols-[1.6fr_1fr]">
+      <div className="container-x scroll-mt-32 pt-12" id="safe">
+        <SafetySection id="safe-heading" withLink={false} />
+      </div>
+      <div className="container-x grid gap-12 pt-16 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-14">
           <section aria-labelledby="general">
             <h2 id="general" className="mb-5 text-2xl font-semibold">
