@@ -139,6 +139,7 @@ export async function SiteFooter() {
           <Link href={paths.contact()}>Contact us</Link>
           <Link href={paths.reviews()}>Customer reviews</Link>
           <Link href={paths.about()}>About us</Link>
+          <Link href={paths.resellers()}>Reseller API</Link>
         </FooterCol>
         <FooterCol title="Policies">
           {policies.map((p) => (

@@ -19,6 +19,7 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
     entry(paths.contact()),
     entry(paths.about()),
     entry(paths.request()),
+    entry(paths.resellers()),
     ...policies.filter((p) => p.reviewed).map((p) => entry(paths.policy(p.slug), p.updated)),
   ];
 }

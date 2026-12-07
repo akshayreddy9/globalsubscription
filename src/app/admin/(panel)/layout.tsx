@@ -61,7 +61,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
 async function CountedNav({ variant }: { variant: "side" | "top" }) {
   if (!(await isAdmin())) return <NavList pathname={null} variant={variant} />;
   const [stats, open] = await Promise.all([orderStats(), openCounts()]);
-  return <NavLinks variant={variant} counts={{ "/admin/orders": stats.newCount, "/admin/reviews": open.pendingReviews, "/admin/requests": open.openRequests }} />;
+  return <NavLinks variant={variant} counts={{ "/admin/orders": stats.newCount + stats.toDeliver, "/admin/reviews": open.pendingReviews, "/admin/requests": open.openRequests }} />;
 }
 
 /** Verifies the session on the server before any admin page renders. */

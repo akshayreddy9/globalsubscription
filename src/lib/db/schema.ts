@@ -11,7 +11,7 @@ import { defaultSettings } from "@/lib/settings/schema";
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -29,7 +29,7 @@ const TABLES = [
      customer_name TEXT NOT NULL, customer_email TEXT NOT NULL, customer_phone TEXT, country TEXT,
      lines TEXT NOT NULL, subtotal_cents INTEGER NOT NULL, discount_cents INTEGER NOT NULL DEFAULT 0,
      total_cents INTEGER NOT NULL, coupon TEXT, note TEXT, admin_note TEXT,
-     delivered_at TEXT, review_token TEXT)`,
+     delivered_at TEXT, review_token TEXT, delivery TEXT)`,
   `CREATE INDEX IF NOT EXISTS orders_email ON orders (customer_email)`,
   `CREATE INDEX IF NOT EXISTS orders_created ON orders (created_at)`,
   `CREATE TABLE IF NOT EXISTS reviews (
@@ -50,10 +50,27 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS hits (bucket TEXT NOT NULL, at INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS hits_bucket ON hits (bucket, at)`,
   `CREATE INDEX IF NOT EXISTS reviews_product ON reviews (product_slug, status)`,
+  // v3: reseller API — accounts with a prepaid balance, a ledger, stable numeric service IDs
+  // and numeric order IDs (the format reseller panels expect).
+  `CREATE TABLE IF NOT EXISTS resellers (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, name TEXT NOT NULL, contact TEXT NOT NULL,
+     note TEXT, discount_pct INTEGER NOT NULL DEFAULT 0, balance_cents INTEGER NOT NULL DEFAULT 0,
+     active INTEGER NOT NULL DEFAULT 1, key_hash TEXT NOT NULL UNIQUE, key_prefix TEXT NOT NULL, last_used_at TEXT)`,
+  `CREATE TABLE IF NOT EXISTS reseller_ledger (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, reseller_id INTEGER NOT NULL, created_at TEXT NOT NULL,
+     amount_cents INTEGER NOT NULL, balance_after_cents INTEGER NOT NULL, kind TEXT NOT NULL, order_id TEXT, note TEXT)`,
+  `CREATE INDEX IF NOT EXISTS ledger_reseller ON reseller_ledger (reseller_id, id)`,
+  `CREATE TABLE IF NOT EXISTS service_numbers (num INTEGER PRIMARY KEY, product_id TEXT NOT NULL, plan_id TEXT NOT NULL, UNIQUE (product_id, plan_id))`,
+  `CREATE TABLE IF NOT EXISTS api_orders (
+     num INTEGER PRIMARY KEY, order_id TEXT NOT NULL UNIQUE, reseller_id INTEGER NOT NULL, service_num INTEGER NOT NULL,
+     link TEXT NOT NULL, quantity INTEGER NOT NULL, charge_cents INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS api_orders_reseller ON api_orders (reseller_id, num)`,
 ];
 
 const upgrades: Record<number, string[]> = {
-  // New tables are created by TABLES above; list ALTER TABLE steps here, e.g. 3: ["ALTER TABLE ..."].
+  // New tables are created by TABLES above; list ALTER TABLE steps here. Fresh databases get
+  // the columns from the CREATE TABLE statements and skip these.
+  3: ["ALTER TABLE orders ADD COLUMN delivery TEXT"],
 };
 
 async function currentVersion(c: Client): Promise<number> {

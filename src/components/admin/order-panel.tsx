@@ -15,8 +15,9 @@ const tones: Record<string, string> = {
   bad: "data-[on=true]:bg-bad data-[on=true]:text-[#2a0000]",
 };
 
-export function OrderPanel({ order, reviewUrl, storeName }: { order: Order; reviewUrl: string | null; storeName: string }) {
+export function OrderPanel({ order, reviewUrl, storeName, isApi = false }: { order: Order; reviewUrl: string | null; storeName: string; isApi?: boolean }) {
   const [note, setNote] = useState(order.adminNote ?? "");
+  const [delivery, setDelivery] = useState(order.delivery ?? "");
   const [result, setResult] = useState<ActionResult | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -61,7 +62,23 @@ export function OrderPanel({ order, reviewUrl, storeName }: { order: Order; revi
         {result && <p className={`text-sm ${result.ok ? "text-good" : "text-bad"}`}>{result.ok ? result.message : Object.values(result.errors)[0]}</p>}
       </Card>
 
-      <Card title="Contact customer">
+      {isApi && (
+        <Card title="Delivery details" description="Sent to the reseller through the API once the order is Delivered (activation link, code, or instructions).">
+          <textarea rows={4} value={delivery} onChange={(e) => setDelivery(e.target.value)} maxLength={2000} placeholder="e.g. Activation link: https://… or code XXXX-XXXX" className="w-full resize-y rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 font-mono text-sm focus:border-lime/70 focus:outline-none" />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={pending || delivery === (order.delivery ?? "")} onClick={() => start(async () => setResult(await updateOrderAction(order.id, { delivery })))} className="btn btn-ghost">
+              Save details
+            </button>
+            {order.status !== "delivered" && (
+              <button type="button" disabled={pending || !delivery.trim()} onClick={() => start(async () => setResult(await updateOrderAction(order.id, { delivery, status: "delivered" })))} className="btn btn-primary">
+                Save &amp; mark delivered
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {!isApi && <Card title="Contact customer">
         <div className="flex flex-wrap gap-2">
           {phone && (
             <a href={`https://wa.me/${phone}`} target="_blank" rel="noopener noreferrer" className="btn h-10 bg-[#25d366] px-4 text-[#052e14]">
@@ -88,7 +105,7 @@ export function OrderPanel({ order, reviewUrl, storeName }: { order: Order; revi
             Private review link: <span className="font-mono text-fg-2">{reviewUrl}</span>
           </p>
         )}
-      </Card>
+      </Card>}
 
       <Card title="Internal note" description="Only visible to the team.">
         <textarea rows={4} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} placeholder="Payment reference, supplier, anything to remember…" className="w-full resize-y rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm focus:border-lime/70 focus:outline-none" />

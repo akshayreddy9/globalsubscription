@@ -42,6 +42,8 @@ export interface Order {
   adminNote: string | null;
   deliveredAt: string | null;
   reviewToken: string | null;
+  /** What was delivered (activation link, code…). Shown to resellers through the API. */
+  delivery: string | null;
 }
 
 type OrderRow = Record<string, unknown>;
@@ -66,6 +68,7 @@ function toOrder(r: OrderRow): Order {
     adminNote: (r.admin_note as string | null) ?? null,
     deliveredAt: (r.delivered_at as string | null) ?? null,
     reviewToken: (r.review_token as string | null) ?? null,
+    delivery: (r.delivery as string | null) ?? null,
   };
 }
 
@@ -118,7 +121,7 @@ export async function readOrders(opts: { status?: string; q?: string; limit?: nu
   return rows.map(toOrder);
 }
 
-export async function updateOrder(id: string, patch: { status?: OrderStatus; adminNote?: string }): Promise<Order | undefined> {
+export async function updateOrder(id: string, patch: { status?: OrderStatus; adminNote?: string; delivery?: string | null }): Promise<Order | undefined> {
   const order = await readOrder(id);
   if (!order) return undefined;
   const t = now();
@@ -126,9 +129,10 @@ export async function updateOrder(id: string, patch: { status?: OrderStatus; adm
   const delivered = status === "delivered";
   // The review link is created the first time an order is delivered, and kept afterwards.
   const token = order.reviewToken ?? (delivered ? crypto.randomUUID().replace(/-/g, "") : null);
-  await run("UPDATE orders SET status = ?, admin_note = ?, updated_at = ?, delivered_at = ?, review_token = ? WHERE id = ?", [
+  await run("UPDATE orders SET status = ?, admin_note = ?, delivery = ?, updated_at = ?, delivered_at = ?, review_token = ? WHERE id = ?", [
     status,
     patch.adminNote ?? order.adminNote,
+    patch.delivery !== undefined ? patch.delivery : order.delivery,
     t,
     delivered ? (order.deliveredAt ?? t) : order.deliveredAt,
     token,
@@ -137,20 +141,21 @@ export async function updateOrder(id: string, patch: { status?: OrderStatus; adm
   return readOrder(id);
 }
 
-export async function orderStats(): Promise<{ newCount: number; awaiting: number; paid30Cents: number; orders30: number; delivered: number }> {
+export async function orderStats(): Promise<{ newCount: number; awaiting: number; toDeliver: number; paid30Cents: number; orders30: number; delivered: number }> {
   await connection(); // depends on the current time, so always computed per request
   const since = new Date(Date.now() - 30 * 86400_000).toISOString();
   const r = await one<Record<string, number>>(
     `SELECT
        SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END) AS new_count,
        SUM(CASE WHEN status = 'awaiting_payment' THEN 1 ELSE 0 END) AS awaiting,
+       SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS to_deliver,
        SUM(CASE WHEN status IN ('paid','delivered') AND created_at >= ? THEN total_cents ELSE 0 END) AS paid30,
        SUM(CASE WHEN status IN ('paid','delivered') AND created_at >= ? THEN 1 ELSE 0 END) AS orders30,
        SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered
      FROM orders`,
     [since, since],
   );
-  return { newCount: Number(r?.new_count ?? 0), awaiting: Number(r?.awaiting ?? 0), paid30Cents: Number(r?.paid30 ?? 0), orders30: Number(r?.orders30 ?? 0), delivered: Number(r?.delivered ?? 0) };
+  return { newCount: Number(r?.new_count ?? 0), awaiting: Number(r?.awaiting ?? 0), toDeliver: Number(r?.to_deliver ?? 0), paid30Cents: Number(r?.paid30 ?? 0), orders30: Number(r?.orders30 ?? 0), delivered: Number(r?.delivered ?? 0) };
 }
 
 export interface DayTotal {
