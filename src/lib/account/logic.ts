@@ -9,6 +9,13 @@ export const SESSION_DAYS = 30;
 export const CODE_MINUTES = 10;
 export const MAX_CODE_ATTEMPTS = 5;
 
+/** A shared account for trying the site before sign-in emails are set up (ACCOUNT_DEMO=1). */
+export const DEMO_EMAIL = "demo@example.com";
+
+export function demoEnabled(): boolean {
+  return process.env.ACCOUNT_DEMO === "1";
+}
+
 const enc = new TextEncoder();
 
 const hex = (bytes: ArrayBuffer | Uint8Array) => Array.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
