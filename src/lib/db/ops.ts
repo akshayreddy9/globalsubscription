@@ -153,6 +153,34 @@ export async function orderStats(): Promise<{ newCount: number; awaiting: number
   return { newCount: Number(r?.new_count ?? 0), awaiting: Number(r?.awaiting ?? 0), paid30Cents: Number(r?.paid30 ?? 0), orders30: Number(r?.orders30 ?? 0), delivered: Number(r?.delivered ?? 0) };
 }
 
+export interface DayTotal {
+  /** UTC date, YYYY-MM-DD. */
+  date: string;
+  orders: number;
+  paidCents: number;
+}
+
+/** Orders placed per UTC day (all statuses except cancelled) and paid revenue, oldest first. */
+export async function dailyOrderTotals(days = 14): Promise<DayTotal[]> {
+  await connection();
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  const rows = await all<{ day: string; orders: number; paid: number }>(
+    `SELECT substr(created_at, 1, 10) AS day,
+       SUM(CASE WHEN status != 'cancelled' THEN 1 ELSE 0 END) AS orders,
+       SUM(CASE WHEN status IN ('paid','delivered') THEN total_cents ELSE 0 END) AS paid
+     FROM orders WHERE created_at >= ? GROUP BY day`,
+    [start.toISOString()],
+  );
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(start.getTime() + i * 86400_000).toISOString().slice(0, 10);
+    const r = byDay.get(d);
+    return { date: d, orders: Number(r?.orders ?? 0), paidCents: Number(r?.paid ?? 0) };
+  });
+}
+
 /** Paid or delivered orders per product in the last `days` days (for honest "ordered N times" counters). */
 export async function recentOrderCounts(days = 30): Promise<Record<string, number>> {
   const since = new Date(Date.now() - days * 86400_000).toISOString();

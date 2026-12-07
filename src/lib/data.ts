@@ -71,6 +71,14 @@ export function summarise(reviews: Pick<PublicReview, "rating">[]): ReviewSummar
   return { count, average: count ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10 : 0 };
 }
 
+/** Rating summary per product slug, from approved reviews only. */
+export async function getRatingsBySlug(): Promise<Record<string, ReviewSummary>> {
+  const reviews = await listApprovedReviews();
+  const by: Record<string, PublicReview[]> = {};
+  for (const r of reviews) (by[r.productSlug] ??= []).push(r);
+  return Object.fromEntries(Object.entries(by).map(([slug, list]) => [slug, summarise(list)]));
+}
+
 /** Paid or delivered orders per product over the last 30 days, refreshed hourly. */
 export async function getRecentOrderCounts(): Promise<Record<string, number>> {
   "use cache";

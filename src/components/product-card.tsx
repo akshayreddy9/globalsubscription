@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { bestSaving, cheapestPlan, deliveryLabels, isInStock, perMonthCents, type Availability, type Product } from "@/lib/catalog";
+import { getRatingsBySlug, type ReviewSummary } from "@/lib/data";
 import { paths } from "@/lib/seo";
 import { Price } from "./prefs";
+import { Stars } from "./reviews";
 import { Icon, ProductArt } from "./ui";
 
 export function availabilityShort(a: Availability): string {
@@ -10,7 +12,7 @@ export function availabilityShort(a: Availability): string {
   return `${a.countries.length} countries`;
 }
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, rating }: { product: Product; rating?: ReviewSummary }) {
   const plan = cheapestPlan(product);
   const monthly = perMonthCents(product.plans.reduce((a, b) => ((b.months ?? 0) > (a.months ?? 0) && b.inStock ? b : a)));
   const saving = bestSaving(product);
@@ -29,6 +31,13 @@ export function ProductCard({ product }: { product: Product }) {
             {product.title}
           </Link>
         </h3>
+        {rating && rating.count > 0 && (
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-fg-2">
+            <Stars rating={rating.average} className="size-3.5" />
+            <span className="font-semibold text-fg">{rating.average.toFixed(1)}</span>
+            <span className="text-fg-3">({rating.count})</span>
+          </p>
+        )}
         <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-fg-2">{product.tagline}</p>
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <div>
@@ -61,12 +70,14 @@ export function ProductCard({ product }: { product: Product }) {
   );
 }
 
-export function ProductGrid({ products }: { products: Product[] }) {
+/** Product cards with ratings from real, approved reviews (shown only when a product has some). */
+export async function ProductGrid({ products }: { products: Product[] }) {
+  const ratings = await getRatingsBySlug();
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {products.map((p) => (
         <li key={p.id}>
-          <ProductCard product={p} />
+          <ProductCard product={p} rating={ratings[p.slug]} />
         </li>
       ))}
     </ul>

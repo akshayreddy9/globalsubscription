@@ -32,7 +32,7 @@ npm run dev                  # http://localhost:3000
 | URL | Purpose |
 | --- | --- |
 | `/` | Home: hero, categories, featured, how it works, country checker, comparison, FAQ |
-| `/shop` | All products with search (`?q=`), sort and filters |
+| `/shop` | All products with search (`?q=`), sort and filters. The header search shows instant results as you type |
 | `/category/{slug}` | Category listing with intro and FAQs |
 | `/product/{slug}` | Plan picker, availability check, delivery, warranty, FAQs |
 | `/cart` | Cart, coupon code and order form → the order is saved with a number (e.g. `NK-7QK3M`), then sent via WhatsApp / Telegram / email |
@@ -76,7 +76,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 ## Tests
 
-`npm test` runs 43 tests covering:
+`npm test` runs 48 tests covering:
 - catalog integrity: unique IDs, prices that rise with duration, no password requests in copy
 - savings maths
 - availability rules
@@ -86,6 +86,7 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 - routing: 404s and redirects
 - structured data and the sitemap
 - order pricing, coupons, order numbers, the review-link lifecycle and rate limits
+- instant-search matching
 
 The purchase flow (country detection → plan → cart → order form) was also checked in a real headless browser.
 

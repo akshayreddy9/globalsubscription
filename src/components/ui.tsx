@@ -122,7 +122,7 @@ export function FaqList({ faqs }: { faqs: Faq[] }) {
   );
 }
 
-export function SectionHeading({ eyebrow, title, action, id, intro }: { eyebrow?: string; title: string; action?: ReactNode; id?: string; intro?: string }) {
+export function SectionHeading({ eyebrow, title, action, id, intro }: { eyebrow?: string; title: string; action?: ReactNode; id?: string; intro?: ReactNode }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-2xl">
@@ -130,7 +130,7 @@ export function SectionHeading({ eyebrow, title, action, id, intro }: { eyebrow?
         <h2 id={id} className="text-2xl font-semibold sm:text-[2rem] sm:leading-tight">
           {title}
         </h2>
-        {intro && <p className="mt-3 text-fg-2">{intro}</p>}
+        {intro && <div className="mt-3 text-fg-2">{intro}</div>}
       </div>
       {action}
     </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/admin/kit";
-import { openCounts, orderStats, readOrders } from "@/lib/db/ops";
+import { dailyOrderTotals, openCounts, orderStats, readOrders, type DayTotal } from "@/lib/db/ops";
 import { readCategories, readPolicies, readProducts, readRedirects, readSettings } from "@/lib/db/repo";
 import { statusInfo } from "@/lib/orders/pricing";
 import { Badge } from "@/components/admin/kit";
@@ -10,7 +10,7 @@ import { formatUsd } from "@/lib/money";
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function Dashboard() {
-  const [settings, rows, categories, policies, redirects, stats, open, recent] = await Promise.all([
+  const [settings, rows, categories, policies, redirects, stats, open, recent, days] = await Promise.all([
     readSettings(),
     readProducts({ includeInactive: true }),
     readCategories(),
@@ -19,6 +19,7 @@ export default async function Dashboard() {
     orderStats(),
     openCounts(),
     readOrders({ limit: 6 }),
+    dailyOrderTotals(14),
   ]);
   const live = rows.filter((r) => r.active);
   const plans = live.flatMap((r) => r.product.plans.map((p) => ({ product: r.product, plan: p })));
@@ -74,7 +75,9 @@ export default async function Dashboard() {
         ))}
       </div>
 
-      <section className="mt-6 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.15fr]">
+      <OrdersChart days={days} />
+      <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-sans text-base font-bold tracking-normal">Latest orders</h2>
           <Link href="/admin/orders" className="text-xs font-semibold text-fg-3 hover:text-fg">
@@ -100,6 +103,7 @@ export default async function Dashboard() {
           </ul>
         )}
       </section>
+      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
@@ -172,5 +176,45 @@ export default async function Dashboard() {
         </section>
       </div>
     </>
+  );
+}
+
+/** Last 14 days of orders as bars, with paid revenue. Built from real orders only. */
+function OrdersChart({ days }: { days: DayTotal[] }) {
+  const max = Math.max(1, ...days.map((d) => d.orders));
+  const totalOrders = days.reduce((a, d) => a + d.orders, 0);
+  const totalPaid = days.reduce((a, d) => a + d.paidCents, 0);
+  const label = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return (
+    <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-sans text-base font-bold tracking-normal">Orders, last 14 days</h2>
+          <p className="mt-1 text-xs text-fg-3">
+            {totalOrders} placed · {formatUsd(totalPaid)} paid
+          </p>
+        </div>
+        <span className="flex items-center gap-3 text-[11px] text-fg-3">
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-lime" /> has paid revenue</span>
+          <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-white/25" /> not paid yet</span>
+        </span>
+      </div>
+      <div role="img" aria-label={`${totalOrders} orders in the last 14 days, ${formatUsd(totalPaid)} paid`} className="mt-5 flex h-40 items-end gap-1.5">
+        {days.map((d) => (
+          <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end" title={`${label(d.date)}: ${d.orders} order(s), ${formatUsd(d.paidCents)} paid`}>
+            <div
+              className={`w-full rounded-md transition group-hover:brightness-125 ${d.orders === 0 ? "bg-white/[0.06]" : d.paidCents > 0 ? "bg-gradient-to-t from-lime/60 to-lime" : "bg-white/25"}`}
+              style={{ height: d.orders === 0 ? "4px" : `${Math.max(8, (d.orders / max) * 100)}%` }}
+            />
+            {d.orders > 0 && <span className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[10px] text-fg-2 opacity-0 transition group-hover:opacity-100">{d.orders}</span>}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between font-mono text-[10px] text-fg-3">
+        <span>{label(days[0].date)}</span>
+        <span>{label(days[Math.floor(days.length / 2)].date)}</span>
+        <span>Today</span>
+      </div>
+    </section>
   );
 }

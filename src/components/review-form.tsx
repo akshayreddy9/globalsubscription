@@ -55,7 +55,7 @@ export function ReviewForm({ token, items, defaultName, defaultCountry }: { toke
           </div>
           <div className="mt-4 flex gap-1" role="radiogroup" aria-label={`Rating for ${r.title}`}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={r.rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => update(i, { rating: n })} className={`rounded-lg p-1 transition hover:scale-110 ${n <= r.rating ? "text-[#ffc94a]" : "text-edge-2"}`}>
+              <button key={n} type="button" role="radio" aria-checked={r.rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => update(i, { rating: n })} className={`rounded-lg p-1 transition hover:scale-110 ${n <= r.rating ? "text-rating" : "text-edge-2"}`}>
                 <svg viewBox="0 0 20 20" className="size-8" fill="currentColor" aria-hidden>
                   <path d="m10 1.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.6 7.7l5.8-.8L10 1.6Z" />
                 </svg>

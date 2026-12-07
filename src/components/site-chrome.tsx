@@ -7,30 +7,9 @@ import { CartButton } from "./cart";
 import { PrefsPicker, SupportStatus } from "./prefs";
 import { Icon, Logo } from "./ui";
 
-export function SearchForm({ defaultValue, size = "md" }: { defaultValue?: string; size?: "md" | "lg" }) {
-  const lg = size === "lg";
-  return (
-    <form action={paths.shop()} role="search" className="relative w-full">
-      <label htmlFor={`q-${size}`} className="sr-only">
-        Search subscriptions
-      </label>
-      <Icon name="search" className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-fg-3 ${lg ? "left-5 size-5" : "left-4 size-4"}`} />
-      <input
-        id={`q-${size}`}
-        name="q"
-        type="search"
-        defaultValue={defaultValue}
-        placeholder={lg ? "Search YouTube Premium, Spotify, Microsoft 365…" : "Search subscriptions"}
-        className={`w-full rounded-full border border-edge-2 bg-panel text-fg placeholder:text-fg-3 focus:border-lime focus:outline-none ${lg ? "h-14 pr-32 pl-13 text-base" : "h-10 pr-4 pl-10 text-sm"}`}
-      />
-      {lg && (
-        <button type="submit" className="btn btn-primary absolute top-1.5 right-1.5 h-11">
-          Search
-        </button>
-      )}
-    </form>
-  );
-}
+import { SearchForm } from "./instant-search";
+
+export { SearchForm };
 
 export async function SiteHeader() {
   const [categories, settings] = await Promise.all([listCategories(), getSettings()]);

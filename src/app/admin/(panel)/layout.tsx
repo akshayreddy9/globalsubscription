@@ -13,7 +13,6 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-white/[0.06] bg-black/30 px-3 py-5 backdrop-blur-xl lg:flex">
         <Brand />
         <div className="mt-7 flex-1 overflow-y-auto">
-          <p className="mb-2 px-3 font-mono text-[10px] tracking-[0.2em] text-fg-3 uppercase">Manage</p>
           <Suspense fallback={<NavList pathname={null} variant="side" />}>
             <CountedNav variant="side" />
           </Suspense>

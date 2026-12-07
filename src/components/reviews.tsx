@@ -4,7 +4,7 @@ import type { PublicReview, ReviewSummary } from "@/lib/data";
 
 export function Stars({ rating, className = "size-4" }: { rating: number; className?: string }) {
   return (
-    <span className="inline-flex gap-0.5 text-[#ffc94a]" role="img" aria-label={`${rating} out of 5 stars`}>
+    <span className="inline-flex gap-0.5 text-rating" role="img" aria-label={`${rating} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((i) => (
         <svg key={i} viewBox="0 0 20 20" className={`${className} ${i <= Math.round(rating) ? "" : "opacity-25"}`} fill="currentColor" aria-hidden>
           <path d="m10 1.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.6 7.7l5.8-.8L10 1.6Z" />

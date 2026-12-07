@@ -28,7 +28,7 @@ function ReviewRow({ review: r, title }: { review: Review; title: string }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[#ffc94a]" aria-label={`${r.rating} stars`}>
+            <span className="text-rating" aria-label={`${r.rating} stars`}>
               {"★".repeat(r.rating)}
               <span className="text-white/15">{"★".repeat(5 - r.rating)}</span>
             </span>

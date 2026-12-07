@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Marquee } from "@/components/marquee";
 import { ProductGrid } from "@/components/product-card";
+import { RatingSummary, ReviewList, Stars } from "@/components/reviews";
 import { CountryChecker, Price, SupportStatus } from "@/components/prefs";
 import { SafetySection } from "@/components/safety";
 import { SearchForm } from "@/components/site-chrome";
@@ -8,7 +10,7 @@ import { FaqList, Icon, JsonLd, ProductArt, SectionHeading, type IconName } from
 import { CURRENCIES } from "@/config/currencies";
 import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, type Product } from "@/lib/catalog";
 import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
-import { getContent, getSettings } from "@/lib/data";
+import { getContent, getRatingsBySlug, getRecentOrderCounts, getSettings, listApprovedReviews, summarise } from "@/lib/data";
 import { faqLd, organizationLd, paths, websiteLd } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,11 +23,24 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const [all, categories, settings, content] = await Promise.all([listProducts(), listCategories(), getSettings(), getContent()]);
+  const [all, categories, settings, content, reviews, orderCounts, ratings] = await Promise.all([
+    listProducts(),
+    listCategories(),
+    getSettings(),
+    getContent(),
+    listApprovedReviews(),
+    getRecentOrderCounts(),
+    getRatingsBySlug(),
+  ]);
   const { home } = settings;
   const sorted = filterAndSort(all);
-  const featured = sorted.filter((p) => p.featured).slice(0, 8);
+  const picked = sorted.filter((p) => p.featured);
+  // Fill the grid to full rows of four with other in-stock products.
+  const featured = [...picked, ...sorted.filter((p) => !p.featured && isInStock(p))].slice(0, Math.max(4, Math.ceil(Math.min(picked.length, 8) / 4) * 4));
   const heroCards = featured.filter(isInStock).slice(0, 4);
+  const bestsellers = rankBestsellers(all, orderCounts);
+  const reviewSummary = summarise(reviews);
+  const titles = Object.fromEntries(all.map((p) => [p.slug, p.title]));
   const topSaving = Math.max(0, ...all.map((p) => bestSaving(p) ?? 0));
   const brands = [...new Set(all.map((p) => p.brand))];
 
@@ -101,17 +116,8 @@ export default async function HomePage() {
       </section>
 
       {/* Brand marquee */}
-      <section aria-label="Services we offer" className="border-y border-edge bg-panel/50 py-5">
-        <div className="overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_10%,black_90%,transparent)]">
-          <ul className="flex w-max animate-marquee gap-12 pr-12 font-display text-xl font-semibold text-fg-3 hover:[animation-play-state:paused]">
-            {[...brands, ...brands].map((b, i) => (
-              <li key={`${b}-${i}`} aria-hidden={i >= brands.length} className="flex items-center gap-12 whitespace-nowrap">
-                {b}
-                <span className="text-lime">✦</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <section aria-label="Services we offer" className="border-b border-edge py-5">
+        <Marquee items={brands} />
       </section>
 
       {/* Stats — derived from the catalog and settings, not marketing claims */}
@@ -171,6 +177,38 @@ export default async function HomePage() {
         />
         <ProductGrid products={featured} />
       </section>
+
+      {/* Bestsellers — ranked from real paid orders, hidden until there are enough to mean something */}
+      {bestsellers.length > 0 && (
+        <section aria-labelledby="best" className="container-x pt-24">
+          <SectionHeading id="best" eyebrow="Bestsellers" title="Most ordered this month" intro="Ranked by paid orders in the last 30 days." />
+          <ol className={`grid gap-3 md:grid-cols-2 ${["", "", "", "lg:grid-cols-3", "lg:grid-cols-4", "lg:grid-cols-5"][bestsellers.length]}`}>
+            {bestsellers.map(({ product, count }, i) => {
+              const plan = cheapestPlan(product);
+              const r = ratings[product.slug];
+              return (
+                <li key={product.id}>
+                  <Link href={paths.product(product.slug)} className={`group flex h-full items-center gap-4 rounded-[var(--radius-card)] border border-edge bg-panel p-4 transition hover:-translate-y-0.5 hover:border-edge-2 ${bestsellers.length >= 4 ? "lg:flex-col lg:items-start" : ""}`}>
+                    <span className={`font-display text-3xl font-bold tabular-nums ${i === 0 ? "text-lime" : "text-fg-3"}`}>{i + 1}</span>
+                    <span className="grid min-w-0 flex-1 gap-1">
+                      <span className="truncate font-semibold group-hover:text-lime">{product.title}</span>
+                      <span className="text-xs text-fg-3">{count} orders · 30 days</span>
+                      {r && r.count > 0 && (
+                        <span className="flex items-center gap-1 text-xs text-fg-2">
+                          <Stars rating={r.average} className="size-3" /> {r.average.toFixed(1)}
+                        </span>
+                      )}
+                    </span>
+                    <span className={`text-right text-xs text-fg-3 ${bestsellers.length >= 4 ? "lg:text-left" : ""}`}>
+                      from <Price cents={plan.priceCents} className="block font-mono text-base font-semibold text-fg" />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
 
       {/* How it works */}
       <section aria-labelledby="how" className="container-x pt-28">
@@ -277,6 +315,26 @@ export default async function HomePage() {
         <SafetySection points={content.safetyPoints} />
       </div>
 
+      {/* Reviews — real, verified, and only once there are a few */}
+      {reviews.length >= 3 && (
+        <section aria-labelledby="said" className="container-x pt-28">
+          <SectionHeading
+            id="said"
+            eyebrow="Verified reviews"
+            title="What customers say"
+            intro={<RatingSummary summary={reviewSummary} />}
+            action={
+              <Link href={paths.reviews()} className="btn btn-ghost">
+                All reviews <Icon name="arrow" className="size-4" />
+              </Link>
+            }
+          />
+          <div className="grid gap-4 lg:grid-cols-3 [&>ul]:contents">
+            <ReviewList reviews={reviews.slice(0, 3)} productTitles={titles} />
+          </div>
+        </section>
+      )}
+
       {/* FAQ */}
       <section aria-labelledby="faq" className="container-x grid gap-10 pt-28 lg:grid-cols-[1fr_1.6fr]">
         <div>
@@ -368,4 +426,15 @@ function HeroPicks({ products }: { products: Product[] }) {
       </ul>
     </div>
   );
+}
+
+/** Top five products by paid orders in 30 days; empty until there are at least 10 such orders. */
+function rankBestsellers(products: Product[], counts: Record<string, number>): { product: Product; count: number }[] {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (total < 10) return [];
+  return products
+    .map((product) => ({ product, count: counts[product.slug] ?? 0 }))
+    .filter((x) => x.count >= 3)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
 }

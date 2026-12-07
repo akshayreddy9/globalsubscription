@@ -8,13 +8,15 @@
   --color-edge-2: #363c4e;
   --color-fg: #f3f4f8;
   --color-fg-2: #a9afc2;
-  --color-fg-3: #7a8197;
+  --color-fg-3: #838aa0; /* 4.5:1+ on night, panel and panel-2 (WCAG AA) */
   --color-lime: #c8ff3d;
   --color-lime-ink: #0b1200;
   --color-coral: #ff6b4a;
   --color-sky: #59c3ff;
   --color-good: #4ade80;
   --color-bad: #ff7a7a;
+  --color-warn: #ffb547;
+  --color-rating: #ffc94a;
 
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-unbounded), var(--font-manrope), ui-sans-serif, sans-serif;
