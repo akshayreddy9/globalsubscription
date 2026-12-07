@@ -1,0 +1,52 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+export const NAV = [
+  { href: "/admin", label: "Dashboard", d: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z" },
+  { href: "/admin/products", label: "Products", d: "M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 0v18M4 7l8 4 8-4" },
+  { href: "/admin/categories", label: "Categories", d: "M4 6h16M4 12h16M4 18h10" },
+  { href: "/admin/settings", label: "Store settings", d: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-4l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" },
+  { href: "/admin/content", label: "Home & FAQs", d: "M4 5h16v14H4V5Zm0 4h16M8 13h8M8 16h5" },
+  { href: "/admin/policies", label: "Policies", d: "M7 3h7l5 5v13H7V3Zm7 0v5h5M10 13h6M10 17h6" },
+  { href: "/admin/redirects", label: "Redirects", d: "M5 12h14m-5-5 5 5-5 5" },
+] as const;
+
+function isActive(pathname: string | null, href: string) {
+  if (!pathname) return false;
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function NavLinks({ variant }: { variant: "side" | "top" }) {
+  const pathname = usePathname();
+  return <NavList pathname={pathname} variant={variant} />;
+}
+
+export function NavList({ pathname, variant }: { pathname: string | null; variant: "side" | "top" }) {
+  return (
+    <nav aria-label="Admin" className={variant === "side" ? "grid gap-1" : "flex gap-1 overflow-x-auto px-4 pb-3 [scrollbar-width:none]"}>
+      {NAV.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={
+              variant === "side"
+                ? `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${active ? "bg-white/[0.07] text-fg" : "text-fg-3 hover:bg-white/[0.04] hover:text-fg"}`
+                : `flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition ${active ? "bg-lime text-lime-ink" : "bg-white/[0.05] text-fg-2"}`
+            }
+          >
+            {variant === "side" && active && <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-lime shadow-[0_0_12px] shadow-lime" />}
+            <svg viewBox="0 0 24 24" className={`size-[18px] shrink-0 ${variant === "side" && active ? "text-lime" : ""}`} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d={item.d} />
+            </svg>
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

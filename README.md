@@ -2,7 +2,7 @@
 
 One storefront that sells the same set of services to customers in every country, built SEO-first with Next.js 16 (App Router, Cache Components) and Tailwind CSS 4.
 
-> **Status: working storefront with chat/email ordering.** Customers can browse, pick plans and build a cart. They then send their order to your team by WhatsApp, Telegram or email, and the team replies with a payment link. The catalog and prices are **samples**, and a banner says so on every page. Online card payment, customer accounts and an admin panel are not built yet.
+> **Status: working storefront with chat/email ordering.** Customers can browse, pick plans and build a cart. They then send their order to your team by WhatsApp, Telegram or email, and the team replies with a payment link. The catalog and prices are **samples**, and a banner says so on every page. Products, prices, stock, texts and settings are managed in the admin panel at `/admin`. Online card payment and customer accounts are not built yet.
 
 ## Quick start
 
@@ -39,18 +39,23 @@ npm run dev                  # http://localhost:3000
 | `/track-order`, `/contact` | Forms that send a message to support |
 | `/help`, `/reviews`, `/policies/{slug}` | Help centre, reviews (real ones only), policy drafts |
 
-## Where to change things
+## Admin panel — change things without code
 
-| What | File |
+Open **`/admin`** and sign in. Everything below is edited there and goes live on the next page load — no code change, no redeploy:
+
+| Admin page | What you control |
 | --- | --- |
-| Store name, domain, email, **WhatsApp number, Telegram username**, team hours | `src/config/site.ts` |
-| Currencies and exchange rates | `src/config/currencies.ts` |
-| Countries in the picker | `src/config/countries.ts` |
-| Products, plans, prices, availability, categories | `src/lib/catalog/seed.ts` |
-| FAQs and policy text | `src/lib/content.ts` |
-| Old product URL → new product URL | `src/lib/redirects.ts` |
+| Dashboard | Launch checklist, out-of-stock plans, quick links |
+| Products | Add / edit / hide / delete / reorder; plans and prices; one-click stock per plan; colours, badge, delivery, countries, FAQs, related items, SEO title and description |
+| Categories | Names, intro text, colours, SEO, FAQs, order |
+| Store settings | Name, legal details, About text, **email / WhatsApp / Telegram**, team hours, homepage headline, announcement bar, social and review links, payment methods, order prefix, currency rates, preview mode |
+| Home & FAQs | "Is this safe?" points and homepage FAQs |
+| Policies | Policy pages, and whether each is reviewed (drafts stay out of search) |
+| Redirects | Old product URL → new one (renaming a product adds one automatically) |
 
-WhatsApp and Telegram buttons appear automatically once their values are set. Email always appears.
+**Set-up:** add `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` (32+ random characters) to `.env.local` — see `.env.example`. Sign-in is limited to 5 wrong attempts per 15 minutes, sessions last 12 hours, and every admin action re-checks the session on the server.
+
+**Data:** stored in SQLite at `data/store.db` (created and filled with the sample catalog on first run; git-ignored). In production set `DATABASE_URL` / `DATABASE_AUTH_TOKEN` to a hosted libSQL database such as Turso so data survives redeploys. The files `src/config/*.ts`, `src/lib/catalog/seed.ts` and `src/lib/content.ts` are now only first-run defaults.
 
 ## SEO
 
@@ -92,6 +97,5 @@ The purchase flow (country detection → plan → cart → order form) was also 
 
 - Online card payments with verified webhooks. Orders are currently confirmed by your team, who send a payment link.
 - Customer accounts, order history and automatic order tracking.
-- An admin panel for products, orders, CMS and SEO. Until then, products are edited in `seed.ts`.
-- A database. The catalog read API (`src/lib/catalog/index.ts`) is the only module that changes when one is added.
+- Order management, reviews, coupons and restock requests in the admin panel (next batch).
 - Additional languages.

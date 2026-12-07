@@ -121,6 +121,7 @@ export function productLd(product: Product, category: Category, s: Pick<SiteSett
  * people actually search ("1 year", "price").
  */
 export function productTitle(product: Product, s: Pick<SiteSettings, "name">): string {
+  if (product.seoTitle) return product.seoTitle;
   const plans = product.plans.filter((p) => p.inStock).length ? product.plans.filter((p) => p.inStock) : product.plans;
   const from = formatUsd(cheapestPlan(product).priceCents);
   const months = plans.map((p) => p.months).filter((m): m is number => Boolean(m));
@@ -148,6 +149,7 @@ export function itemListLd(products: Product[]): JsonLd {
 }
 
 export function productDescription(product: Product): string {
+  if (product.seoDescription) return product.seoDescription;
   const from = isInStock(product) ? ` From ${formatUsd(cheapestPlan(product).priceCents)}.` : "";
   const full = `${product.tagline}${from} Own account, no password, full-term warranty.`;
   if (full.length <= 160) return full;

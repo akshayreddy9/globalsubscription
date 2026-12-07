@@ -1,0 +1,138 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { PageTitle } from "@/components/admin/kit";
+import { readCategories, readPolicies, readProducts, readRedirects, readSettings } from "@/lib/db/repo";
+import { formatUsd } from "@/lib/money";
+
+export const metadata: Metadata = { title: "Dashboard" };
+
+export default async function Dashboard() {
+  const [settings, rows, categories, policies, redirects] = await Promise.all([readSettings(), readProducts({ includeInactive: true }), readCategories(), readPolicies(), readRedirects()]);
+  const live = rows.filter((r) => r.active);
+  const plans = live.flatMap((r) => r.product.plans.map((p) => ({ product: r.product, plan: p })));
+  const outOfStock = plans.filter((x) => !x.plan.inStock);
+  const soldOut = live.filter((r) => r.product.plans.every((p) => !p.inStock));
+  const prices = plans.map((x) => x.plan.priceCents);
+
+  // Launch readiness: everything the store still needs before it takes real orders.
+  const checks = [
+    { done: !settings.previewMode, label: "Turn off preview mode", hint: "The banner says prices are samples until you switch it off.", href: "/admin/settings#identity" },
+    { done: !settings.contact.email.endsWith("@example.com"), label: "Set your real support email", href: "/admin/settings#contact" },
+    { done: Boolean(settings.contact.whatsapp || settings.contact.telegram), label: "Add WhatsApp or Telegram", hint: "Most buyers in this market order by chat.", href: "/admin/settings#contact" },
+    { done: !/to be confirmed/i.test(settings.legalEntity) && settings.legalEntity.length > 0, label: "Add your legal business name", href: "/admin/settings#identity" },
+    { done: Boolean(settings.registration), label: "Add a registration / GST number", hint: "Competitors show theirs in the footer to build trust.", href: "/admin/settings#identity" },
+    { done: policies.length > 0 && policies.every((p) => p.reviewed), label: "Have your policies reviewed", hint: `${policies.filter((p) => !p.reviewed).length} still marked draft (hidden from search).`, href: "/admin/policies" },
+    { done: Boolean(settings.reviewsUrl), label: "Link a public review profile", hint: "e.g. Trustpilot — only real reviews.", href: "/admin/settings#links" },
+    { done: settings.socials.length > 0, label: "Add social profiles", href: "/admin/settings#links" },
+  ];
+  const doneCount = checks.filter((c) => c.done).length;
+  const pct = Math.round((doneCount / checks.length) * 100);
+
+  const stats = [
+    { label: "Live products", value: String(live.length), sub: `${rows.length - live.length} hidden`, href: "/admin/products", accent: "from-lime/25" },
+    { label: "Plans out of stock", value: String(outOfStock.length), sub: soldOut.length ? `${soldOut.length} product(s) fully sold out` : "Everything else is in stock", href: "/admin/products", accent: outOfStock.length ? "from-coral/30" : "from-good/20" },
+    { label: "Categories", value: String(categories.length), sub: `${redirects ? Object.keys(redirects).length : 0} URL redirects`, href: "/admin/categories", accent: "from-sky/25" },
+    { label: "Price range", value: prices.length ? formatUsd(Math.min(...prices)) : "—", sub: prices.length ? `up to ${formatUsd(Math.max(...prices))}` : "No plans yet", href: "/admin/products", accent: "from-[#b48cff]/25" },
+  ];
+
+  return (
+    <>
+      <PageTitle
+        title={`Welcome back`}
+        description={`Everything on ${settings.name} — products, prices, stock, texts and settings — is edited here and goes live instantly.`}
+        actions={
+          <>
+            <Link href="/admin/products/new" className="btn btn-primary">
+              + New product
+            </Link>
+            <Link href="/" target="_blank" className="btn btn-ghost">
+              View store ↗
+            </Link>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((s) => (
+          <Link key={s.label} href={s.href} className={`group relative overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br ${s.accent} via-transparent to-transparent p-5 transition hover:-translate-y-0.5 hover:border-white/15`}>
+            <p className="text-[13px] font-semibold text-fg-2">{s.label}</p>
+            <p className="mt-3 font-display text-3xl font-semibold tabular-nums">{s.value}</p>
+            <p className="mt-1 text-xs text-fg-3">{s.sub}</p>
+            <span className="absolute top-5 right-5 text-fg-3 transition group-hover:translate-x-0.5 group-hover:text-fg">→</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="font-sans text-base font-bold tracking-normal">Launch checklist</h2>
+              <p className="mt-1 text-sm text-fg-3">
+                {doneCount} of {checks.length} done
+              </p>
+            </div>
+            <div className="relative grid size-16 place-items-center">
+              <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3" />
+                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--color-lime)" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(pct / 100) * 97.4} 97.4`} />
+              </svg>
+              <span className="font-mono text-sm font-semibold">{pct}%</span>
+            </div>
+          </div>
+          <ul className="mt-5 grid gap-1.5">
+            {checks.map((c) => (
+              <li key={c.label}>
+                <Link href={c.href} className="group flex items-start gap-3 rounded-xl px-3 py-2.5 transition hover:bg-white/[0.04]">
+                  <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${c.done ? "bg-good/15 text-good" : "border border-white/15"}`}>
+                    {c.done && (
+                      <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden>
+                        <path d="m5 12.5 4.5 4.5L19 7.5" />
+                      </svg>
+                    )}
+                  </span>
+                  <span className="grid min-w-0 flex-1">
+                    <span className={`text-sm font-semibold ${c.done ? "text-fg-3 line-through decoration-fg-3/40" : "text-fg"}`}>{c.label}</span>
+                    {!c.done && c.hint && <span className="text-xs text-fg-3">{c.hint}</span>}
+                  </span>
+                  {!c.done && <span className="text-xs font-semibold text-lime opacity-0 transition group-hover:opacity-100">Fix →</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
+          <h2 className="font-sans text-base font-bold tracking-normal">Needs attention</h2>
+          {outOfStock.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-fg-3">All plans are in stock. Nice.</p>
+          ) : (
+            <ul className="mt-4 grid gap-2">
+              {outOfStock.slice(0, 8).map(({ product, plan }) => (
+                <li key={plan.id}>
+                  <Link href={`/admin/products/${product.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-black/20 px-3.5 py-2.5 text-sm transition hover:border-white/15">
+                    <span className="min-w-0 truncate font-semibold">{product.title}</span>
+                    <span className="shrink-0 rounded-full bg-coral/12 px-2 py-0.5 text-[11px] font-bold text-coral">{plan.label} · out</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mt-7 font-sans text-sm font-bold tracking-normal text-fg-2">Quick edits</h3>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {[
+              ["Announcement bar", "/admin/settings#promo"],
+              ["Homepage hero", "/admin/settings#home"],
+              ["Currency rates", "/admin/settings#currency"],
+              ["Home FAQs", "/admin/content"],
+            ].map(([label, href]) => (
+              <Link key={href} href={href} className="rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2.5 text-[13px] font-semibold text-fg-2 transition hover:border-lime/40 hover:text-lime">
+                {label}
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}

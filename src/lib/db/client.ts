@@ -26,12 +26,27 @@ function connect(): Client {
   return client;
 }
 
+const isFile = () => (process.env.DATABASE_URL || DEFAULT_URL).startsWith("file:");
+
 /** Returns a connected client with the schema in place and first-run data seeded. */
 export async function db(): Promise<Client> {
   const c = connect();
   ready ??= (async () => {
     const { migrate } = await import("./schema");
-    await migrate(c);
+    if (isFile()) {
+      // Wait for other processes (build workers, a dev server) instead of failing with SQLITE_BUSY.
+      await c.execute("PRAGMA busy_timeout = 10000");
+      await c.execute("PRAGMA journal_mode = WAL").catch(() => {});
+    }
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await migrate(c);
+        return;
+      } catch (err) {
+        if (attempt >= 4 || !String((err as { code?: string }).code ?? err).includes("BUSY")) throw err;
+        await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+      }
+    }
   })().catch((err) => {
     ready = null; // retry on the next call instead of caching the failure
     throw err;

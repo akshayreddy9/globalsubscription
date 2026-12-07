@@ -63,4 +63,9 @@ export interface Product {
   related: string[];
   featured: boolean;
   updatedAt: string;
+  /** Optional card tag such as "Bestseller" or "New" (set in the admin). */
+  badge?: string;
+  /** Optional overrides for the search title and description. */
+  seoTitle?: string;
+  seoDescription?: string;
 }

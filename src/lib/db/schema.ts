@@ -52,7 +52,18 @@ const upgrades: Record<number, string[]> = {
   // 2: ["ALTER TABLE ..."],
 };
 
+async function currentVersion(c: Client): Promise<number> {
+  try {
+    const row = (await c.execute("SELECT value FROM meta WHERE key = 'schema_version'")).rows[0];
+    return row ? Number(row.value) : 0;
+  } catch {
+    return 0; // no meta table yet
+  }
+}
+
 export async function migrate(c: Client): Promise<void> {
+  // Fast path with no writes: many build workers open the same file at once.
+  if ((await currentVersion(c)) === SCHEMA_VERSION) return;
   await c.batch(TABLES, "write");
   const row = (await c.execute("SELECT value FROM meta WHERE key = 'schema_version'")).rows[0];
   let version = row ? Number(row.value) : 0;
