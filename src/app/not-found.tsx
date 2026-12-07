@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { StoreChrome } from "@/components/store-chrome";
 import { Icon } from "@/components/ui";
 
 export default function NotFound() {
   return (
+    <StoreChrome>
     <div className="container-x py-28 text-center">
       <p className="font-display text-7xl font-bold text-lime">404</p>
       <h1 className="mt-4 text-3xl font-bold">This page doesn&apos;t exist</h1>
@@ -16,5 +18,6 @@ export default function NotFound() {
         </Link>
       </div>
     </div>
+    </StoreChrome>
   );
 }

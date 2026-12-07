@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { countryName } from "@/config/countries";
-import { site } from "@/config/site";
-import { perMonthCents, savingPercent, type Product } from "@/lib/catalog";
+import { perMonthCents, savingPercent, type Product } from "@/lib/catalog/logic";
 import { addToCart, clearCart, maxQtyFor, setLineQty, useCart, usePrefs } from "@/lib/client/store";
 import { formatEstimate } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
 import { ChannelButtons, Field } from "./channels";
 import { AvailabilityBadge, CurrencyNote, Price, useAvailableHere } from "./prefs";
+import { useSettings } from "./settings-provider";
 import { Icon, ProductArt } from "./ui";
 
 export function CartButton() {
@@ -209,6 +209,7 @@ function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; 
 export function CartView({ products }: { products: Product[] }) {
   const cart = useCart();
   const prefs = usePrefs();
+  const settings = useSettings();
   const formRef = useRef<HTMLFormElement>(null);
   const [sent, setSent] = useState(false);
 
@@ -268,7 +269,7 @@ export function CartView({ products }: { products: Product[] }) {
     return buildOrderMessage(
       lines,
       { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined },
-      prefs.currency !== "USD" ? formatEstimate(total, prefs.currency) : undefined,
+      prefs.currency !== "USD" ? formatEstimate(total, prefs.currency, undefined, settings.rates[prefs.currency]) : undefined,
     );
   }
 
@@ -345,7 +346,7 @@ export function CartView({ products }: { products: Product[] }) {
           {unavailable ? (
             <p className="rounded-xl bg-bad/10 p-3 text-sm text-bad">Remove out-of-stock items to place your order.</p>
           ) : (
-            <ChannelButtons formRef={formRef} build={build} subject={`New order — ${site.name}`} onSent={() => setSent(true)} />
+            <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} onSent={() => setSent(true)} />
           )}
           <p className="flex gap-2 text-xs leading-relaxed text-fg-3">
             <Icon name="lock" className="size-4 shrink-0" />

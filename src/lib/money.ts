@@ -15,10 +15,13 @@ export function formatUsd(cents: number, locale = "en-US"): string {
   }).format(cents / 100);
 }
 
-/** Estimated price in a display currency. Large amounts are rounded to whole units. */
-export function formatEstimate(cents: number, currency: CurrencyCode, locale = "en-US"): string {
+/**
+ * Estimated price in a display currency. Large amounts are rounded to whole units.
+ * `rate` (units per USD) comes from the admin-managed settings; the config value is a fallback.
+ */
+export function formatEstimate(cents: number, currency: CurrencyCode, locale = "en-US", rate?: number): string {
   if (currency === BASE_CURRENCY) return formatUsd(cents, locale);
-  const value = (cents / 100) * rateFor(currency);
+  const value = (cents / 100) * (rate ?? rateFor(currency));
   const digits = value >= 100 ? 0 : 2;
   return new Intl.NumberFormat(locale, {
     style: "currency",

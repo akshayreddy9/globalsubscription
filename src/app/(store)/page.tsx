@@ -6,20 +6,23 @@ import { SafetySection } from "@/components/safety";
 import { SearchForm } from "@/components/site-chrome";
 import { FaqList, Icon, JsonLd, ProductArt, SectionHeading, type IconName } from "@/components/ui";
 import { CURRENCIES } from "@/config/currencies";
-import { site } from "@/config/site";
 import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, type Product } from "@/lib/catalog";
 import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
-import { homeFaqs } from "@/lib/content";
+import { getContent, getSettings } from "@/lib/data";
 import { faqLd, organizationLd, paths, websiteLd } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: { absolute: `Premium Subscriptions at Fair Prices, Worldwide | ${site.name}` },
-  description: "YouTube Premium, Spotify, Netflix, Google AI Pro, Microsoft 365 and more — activated on your own account, priced in your currency, delivered in minutes.",
-  alternates: { canonical: "/" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getSettings();
+  return {
+    title: { absolute: `${s.home.seoTitle || "Premium Subscriptions Worldwide"} | ${s.name}` },
+    description: s.home.seoDescription || s.tagline,
+    alternates: { canonical: "/" },
+  };
+}
 
 export default async function HomePage() {
-  const [all, categories] = await Promise.all([listProducts(), listCategories()]);
+  const [all, categories, settings, content] = await Promise.all([listProducts(), listCategories(), getSettings(), getContent()]);
+  const { home } = settings;
   const sorted = filterAndSort(all);
   const featured = sorted.filter((p) => p.featured).slice(0, 8);
   const heroCards = featured.filter(isInStock).slice(0, 4);
@@ -28,9 +31,9 @@ export default async function HomePage() {
 
   return (
     <>
-      <JsonLd data={organizationLd()} />
-      <JsonLd data={websiteLd()} />
-      <JsonLd data={faqLd(homeFaqs)} />
+      <JsonLd data={organizationLd(settings)} />
+      <JsonLd data={websiteLd(settings)} />
+      <JsonLd data={faqLd(content.homeFaqs)} />
 
       {/* Hero */}
       <section className="relative isolate overflow-hidden">
@@ -40,17 +43,19 @@ export default async function HomePage() {
         <div className="container-x grid items-center gap-14 pt-14 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
           <div>
             <p className="chip mb-7 border-lime/30 bg-lime/10 text-lime">
-              <Icon name="globe" className="size-3.5" /> One store · every country · your currency
+              <Icon name="globe" className="size-3.5" /> {home.heroEyebrow}
             </p>
             <h1 className="text-[2.6rem] leading-[1.02] font-bold sm:text-6xl lg:text-[4.25rem]">
-              Premium subscriptions.
-              <br />
-              <span className="bg-gradient-to-r from-lime via-[#e6ff9a] to-sky bg-clip-text text-transparent">Fair prices.</span>
-              <br />
-              Anywhere.
+              <HeroTitle text={home.heroTitle} />
+              {home.heroHighlight && (
+                <>
+                  <br />
+                  <span className="bg-gradient-to-r from-lime via-[#e6ff9a] to-sky bg-clip-text text-transparent">{home.heroHighlight}</span>
+                </>
+              )}
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-relaxed text-fg-2">
-              YouTube Premium, Spotify, Google AI Pro, Microsoft 365 and more — activated on <strong className="text-fg">your own account</strong>, with prices shown in your currency and delivery in minutes.
+              {home.heroSubtitle}
             </p>
             <div className="mt-9 max-w-xl">
               <SearchForm size="lg" />
@@ -79,7 +84,7 @@ export default async function HomePage() {
               ["key", "Your own account", "No shared logins, no passwords"],
               ["refresh", "Full-term warranty", "Fixed, replaced or refunded per day"],
               ["lock", "Pay after we confirm", "Secure payment link, no surprises"],
-              ["bolt", "~15 min delivery", "During team hours, in your time zone"],
+              ["bolt", `~${settings.replyMinutes} min delivery`, "During team hours, in your time zone"],
             ] as [IconName, string, string][]
           ).map(([icon, title, body]) => (
             <li key={title} className="flex items-start gap-3">
@@ -115,7 +120,7 @@ export default async function HomePage() {
           {[
             { k: "Premium services", v: String(all.length) },
             { k: "Save up to", v: topSaving ? `${topSaving}%` : "—", note: "vs official US price" },
-            { k: "Typical delivery", v: "15 min", note: "during team hours" },
+            { k: "Typical delivery", v: `${settings.replyMinutes} min`, note: "during team hours" },
             { k: "Currencies shown", v: String(CURRENCIES.length) },
           ].map((s) => (
             <div key={s.k} className="bg-panel p-6">
@@ -230,7 +235,7 @@ export default async function HomePage() {
             <thead className="bg-panel-2 text-xs tracking-wide text-fg-3 uppercase">
               <tr>
                 <th scope="col" className="px-5 py-4 font-semibold"></th>
-                <th scope="col" className="px-5 py-4 font-semibold text-lime">{site.name}</th>
+                <th scope="col" className="px-5 py-4 font-semibold text-lime">{settings.name}</th>
                 <th scope="col" className="px-5 py-4 font-semibold">Typical reseller</th>
               </tr>
             </thead>
@@ -269,7 +274,7 @@ export default async function HomePage() {
 
       {/* Is this safe? */}
       <div className="container-x pt-28">
-        <SafetySection />
+        <SafetySection points={content.safetyPoints} />
       </div>
 
       {/* FAQ */}
@@ -287,7 +292,7 @@ export default async function HomePage() {
             or message us.
           </p>
         </div>
-        <FaqList faqs={homeFaqs} />
+        <FaqList faqs={content.homeFaqs} />
       </section>
 
       {/* Contact CTA */}
@@ -300,8 +305,8 @@ export default async function HomePage() {
               <p className="mt-3 max-w-lg text-lg text-lime-ink/75">Message our team — we&apos;ll tell you honestly whether a service works for your account and country.</p>
             </div>
             <div className="flex flex-wrap gap-3 lg:justify-end">
-              {enabledChannels().map((c) => (
-                <a key={c} href={channelHref(c)} className="btn h-12 bg-lime-ink px-6 text-lime hover:bg-black" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+              {enabledChannels(settings).map((c) => (
+                <a key={c} href={channelHref(settings, c)} className="btn h-12 bg-lime-ink px-6 text-lime hover:bg-black" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
                   <Icon name={c === "email" ? "mail" : "chat"} className="size-4" />
                   {channelLabels[c]}
                 </a>
@@ -312,6 +317,17 @@ export default async function HomePage() {
       </section>
     </>
   );
+}
+
+/** Splits the admin-set headline at sentence breaks so each phrase gets its own line. */
+function HeroTitle({ text }: { text: string }) {
+  const parts = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  return parts.map((p, i) => (
+    <span key={i}>
+      {i > 0 && <br />}
+      {p}
+    </span>
+  ));
 }
 
 /**

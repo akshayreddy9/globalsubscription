@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import { COUNTRIES, countryName, currencyForCountry, isCountryCode } from "@/config/countries";
-import { CURRENCIES, RATES_AS_OF, isCurrencyCode } from "@/config/currencies";
-import { site } from "@/config/site";
-import { isAvailableIn, type Availability } from "@/lib/catalog";
+import { CURRENCIES, isCurrencyCode } from "@/config/currencies";
+import { isAvailableIn, type Availability } from "@/lib/catalog/logic";
 import { setPrefs, usePrefs } from "@/lib/client/store";
 import { currentShift } from "@/lib/hours";
 import { formatEstimate } from "@/lib/money";
+import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
 /* ---------- Prices ---------- */
@@ -16,10 +16,11 @@ import { Icon } from "./ui";
 /** Price in the visitor's display currency. Server render is exact USD; other currencies are marked "≈". */
 export function Price({ cents, className = "" }: { cents: number; className?: string }) {
   const { currency } = usePrefs();
+  const { rates } = useSettings();
   if (currency === "USD") return <span className={className}>{formatEstimate(cents, "USD", "en-US")}</span>;
   return (
     <span className={className} title={`Charged as ${formatEstimate(cents, "USD", "en-US")} USD`}>
-      ≈ {formatEstimate(cents, currency)}
+      ≈ {formatEstimate(cents, currency, undefined, rates[currency])}
     </span>
   );
 }
@@ -27,11 +28,12 @@ export function Price({ cents, className = "" }: { cents: number; className?: st
 /** Explains that non-USD prices are estimates. Renders nothing for USD shoppers. */
 export function CurrencyNote({ cents }: { cents?: number }) {
   const { currency } = usePrefs();
+  const { ratesAsOf } = useSettings();
   if (currency === "USD") return null;
   return (
     <p className="text-xs text-fg-3">
       {cents !== undefined && <>Charged as {formatEstimate(cents, "USD", "en-US")} USD. </>}
-      {currency} prices are estimates (rates from {RATES_AS_OF}); your bank sets the final amount.
+      {currency} prices are estimates (rates from {ratesAsOf}); your bank sets the final amount.
     </p>
   );
 }
@@ -226,14 +228,15 @@ function subscribeMinute(cb: () => void) {
 
 export function SupportStatus({ variant = "inline" }: { variant?: "inline" | "card" }) {
   const minute = useSyncExternalStore(subscribeMinute, () => Math.floor(Date.now() / 60_000), () => null);
-  const { open, close, timeZone } = site.supportHours;
+  const { supportHours } = useSettings();
+  const { open, close, timeZone } = supportHours;
 
   if (minute === null) {
     const text = `Delivery team hours ${open}–${close} (${timeZone})`;
     return variant === "card" ? <p className="text-sm text-fg-2">{text}</p> : <span>{text}</span>;
   }
 
-  const shift = currentShift(new Date(minute * 60_000), site.supportHours);
+  const shift = currentShift(new Date(minute * 60_000), supportHours);
   const fmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
   const range = `${fmt.format(shift.opens)} – ${fmt.format(shift.closes)}`;
   const dot = <span className={`inline-block size-2 rounded-full ${shift.isOpen ? "bg-good shadow-[0_0_0_4px_rgb(74_222_128/0.2)]" : "bg-fg-3"}`} />;

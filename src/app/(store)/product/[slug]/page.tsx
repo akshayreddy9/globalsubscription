@@ -6,8 +6,8 @@ import { PlanPicker } from "@/components/cart";
 import { AvailabilityList } from "@/components/prefs";
 import { ProductGrid } from "@/components/product-card";
 import { Breadcrumbs, FaqList, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
-import { site } from "@/config/site";
 import { deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts } from "@/lib/catalog";
+import { getSettings } from "@/lib/data";
 import { breadcrumbLd, faqLd, paths, productDescription, productLd, productTitle } from "@/lib/seo";
 
 export async function generateStaticParams() {
@@ -22,8 +22,8 @@ async function resolve(params: PageProps<"/product/[slug]">["params"]) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
-  const { product } = await resolve(params);
-  const title = productTitle(product);
+  const [{ product }, settings] = await Promise.all([resolve(params), getSettings()]);
+  const title = productTitle(product, settings);
   const description = productDescription(product);
   return {
     title,
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
 }
 
 export default async function ProductPage({ params }: PageProps<"/product/[slug]">) {
-  const { product, category } = await resolve(params);
+  const [{ product, category }, settings] = await Promise.all([resolve(params), getSettings()]);
   const related = await getProductsBySlugs(product.related);
   const delivery = deliveryLabels[product.delivery.method];
   const crumbs = [
@@ -46,7 +46,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   return (
     <div className="container-x pt-8">
       <JsonLd data={breadcrumbLd(crumbs)} />
-      <JsonLd data={productLd(product, category)} />
+      <JsonLd data={productLd(product, category, settings)} />
       <JsonLd data={faqLd([...product.faqs, ...category.faqs])} />
       <Breadcrumbs items={crumbs.map((c, i) => ({ name: c.name, href: i < crumbs.length - 1 ? c.path : undefined }))} />
 
@@ -96,7 +96,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           <p className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-fg-3">
             <Icon name="shield" className="size-4 shrink-0" />
             <span>
-              {site.name} is an independent reseller and isn&apos;t affiliated with {product.brand}.{" "}
+              {settings.name} is an independent reseller and isn&apos;t affiliated with {product.brand}.{" "}
               <Link href={`${paths.help()}#safe`} className="font-semibold text-fg-2 underline underline-offset-2 hover:text-lime">
                 Is this safe?
               </Link>

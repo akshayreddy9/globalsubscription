@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { site } from "@/config/site";
 import { listCategories } from "@/lib/catalog";
 import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
-import { policies } from "@/lib/content";
+import { getSettings, listPolicies } from "@/lib/data";
 import { paths } from "@/lib/seo";
 import { CartButton } from "./cart";
 import { PrefsPicker, SupportStatus } from "./prefs";
@@ -34,10 +33,22 @@ export function SearchForm({ defaultValue, size = "md" }: { defaultValue?: strin
 }
 
 export async function SiteHeader() {
-  const categories = await listCategories();
+  const [categories, settings] = await Promise.all([listCategories(), getSettings()]);
+  const { announcement } = settings;
   return (
     <>
-      {site.previewMode && <div className="bg-coral px-4 py-1.5 text-center text-xs font-semibold text-night">Preview — sample catalog and prices. Confirm every product before launch.</div>}
+      {settings.previewMode && <div className="bg-coral px-4 py-1.5 text-center text-xs font-semibold text-night">Preview — sample catalog and prices. Confirm every product before launch.</div>}
+      {announcement.enabled && announcement.text && (
+        <div className="bg-gradient-to-r from-lime via-[#e6ff9a] to-sky px-4 py-2 text-center text-sm font-semibold text-lime-ink">
+          {announcement.href ? (
+            <Link href={announcement.href} className="underline-offset-4 hover:underline">
+              {announcement.text} →
+            </Link>
+          ) : (
+            announcement.text
+          )}
+        </div>
+      )}
       <div className="border-b border-edge bg-night text-xs text-fg-2">
         <div className="container-x flex h-9 items-center justify-between gap-4">
           <SupportStatus />
@@ -56,8 +67,8 @@ export async function SiteHeader() {
       </div>
       <header className="sticky top-0 z-40 border-b border-edge bg-night/85 backdrop-blur-xl">
         <div className="container-x flex h-16 items-center gap-2 sm:gap-6">
-          <Link href={paths.home()} className="min-w-0 shrink" aria-label={`${site.name} home`}>
-            <Logo name={site.name} />
+          <Link href={paths.home()} className="min-w-0 shrink" aria-label={`${settings.name} home`}>
+            <Logo name={settings.name} />
           </Link>
           <div className="hidden flex-1 md:block">
             <div className="max-w-xl">
@@ -100,21 +111,38 @@ export async function SiteHeader() {
 }
 
 export async function SiteFooter() {
-  const categories = await listCategories();
-  const channels = enabledChannels();
+  const [categories, settings, policies] = await Promise.all([listCategories(), getSettings(), listPolicies()]);
+  const channels = enabledChannels(settings);
   return (
     <footer className="mt-28 border-t border-edge bg-panel/40">
       <div className="container-x grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div>
-          <Logo name={site.name} />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-fg-2">{site.tagline} Every plan is activated on your own account — never shared logins.</p>
+          <Logo name={settings.name} />
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-fg-2">{settings.tagline} Every plan is activated on your own account — never shared logins.</p>
           <div className="mt-5 flex flex-wrap gap-2">
             {channels.map((c) => (
-              <a key={c} href={channelHref(c)} className="chip hover:border-lime hover:text-fg" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+              <a key={c} href={channelHref(settings, c)} className="chip hover:border-lime hover:text-fg" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
                 {channelLabels[c]}
               </a>
             ))}
+            {settings.socials.map((s) => (
+              <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer me" className="chip hover:border-lime hover:text-fg">
+                {s.label}
+              </a>
+            ))}
           </div>
+          {settings.paymentMethods.length > 0 && (
+            <div className="mt-6">
+              <p className="text-xs font-bold tracking-[0.16em] text-fg-3 uppercase">We accept</p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {settings.paymentMethods.map((m) => (
+                  <li key={m} className="rounded-md border border-edge-2 bg-panel-2 px-2 py-1 font-mono text-[11px] font-semibold text-fg-2">
+                    {m}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <FooterCol title="Shop">
           <Link href={paths.shop()}>All subscriptions</Link>
@@ -123,12 +151,15 @@ export async function SiteFooter() {
               {c.name}
             </Link>
           ))}
+          <Link href={paths.request()}>Request a subscription</Link>
         </FooterCol>
         <FooterCol title="Support">
           <Link href={paths.track()}>Track your order</Link>
           <Link href={paths.help()}>Help centre</Link>
+          <Link href={`${paths.help()}#safe`}>Is this safe?</Link>
           <Link href={paths.contact()}>Contact us</Link>
           <Link href={paths.reviews()}>Customer reviews</Link>
+          <Link href={paths.about()}>About us</Link>
         </FooterCol>
         <FooterCol title="Policies">
           {policies.map((p) => (
@@ -139,10 +170,17 @@ export async function SiteFooter() {
         </FooterCol>
       </div>
       <div className="border-t border-edge">
-        <div className="container-x flex flex-col gap-3 py-6 text-xs text-fg-3 md:flex-row md:items-center md:justify-between">
-          <p>© 2026 {site.legalEntity}. Prices in USD; local currencies are estimates.</p>
+        <div className="container-x flex flex-col gap-3 py-6 text-xs text-fg-3 md:flex-row md:items-start md:justify-between">
+          <div className="space-y-1">
+            <p>
+              © 2026 {settings.legalEntity || settings.name}
+              {settings.registration && <> · {settings.registration}</>}
+            </p>
+            {settings.address && <p>{settings.address}</p>}
+            <p>Prices in USD; local currencies are estimates.</p>
+          </div>
           <p className="max-w-2xl md:text-right">
-            {site.name} is an independent reseller and is not affiliated with or endorsed by the brands listed. Brand names identify products only; all trademarks belong to their owners.
+            {settings.name} is an independent reseller and is not affiliated with or endorsed by the brands listed. Brand names identify products only; all trademarks belong to their owners.
           </p>
         </div>
       </div>

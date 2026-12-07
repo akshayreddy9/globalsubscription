@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/ui";
-import { getPolicy, policies } from "@/lib/content";
+import { getPolicy, listPolicies } from "@/lib/data";
 import { paths } from "@/lib/seo";
 
-export function generateStaticParams() {
-  return policies.map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  return (await listPolicies()).map((p) => ({ slug: p.slug }));
 }
 
 async function resolve(params: PageProps<"/policies/[slug]">["params"]) {
-  const policy = getPolicy((await params).slug);
+  const policy = await getPolicy((await params).slug);
   if (!policy) notFound();
   return policy;
 }

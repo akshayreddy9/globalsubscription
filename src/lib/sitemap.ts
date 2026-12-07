@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { listCategories, listProducts } from "@/lib/catalog";
-import { policies } from "@/lib/content";
+import { listPolicies } from "@/lib/data";
 import { absoluteUrl, paths } from "@/lib/seo";
 
 /**
@@ -8,7 +8,7 @@ import { absoluteUrl, paths } from "@/lib/seo";
  * lawyer has reviewed them.
  */
 export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, categories] = await Promise.all([listProducts(), listCategories()]);
+  const [products, categories, policies] = await Promise.all([listProducts(), listCategories(), listPolicies()]);
   const entry = (path: string, lastModified?: string) => ({ url: absoluteUrl(path), lastModified });
   return [
     entry(paths.home()),
@@ -17,6 +17,8 @@ export async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
     ...products.map((p) => entry(paths.product(p.slug), p.updatedAt)),
     entry(paths.help()),
     entry(paths.contact()),
+    entry(paths.about()),
+    entry(paths.request()),
     ...policies.filter((p) => p.reviewed).map((p) => entry(paths.policy(p.slug), p.updated)),
   ];
 }

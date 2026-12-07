@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SafetySection } from "@/components/safety";
 import { FaqList, Icon, JsonLd, PageHeader } from "@/components/ui";
 import { listCategories } from "@/lib/catalog";
-import { homeFaqs, policies } from "@/lib/content";
+import { getContent, listPolicies } from "@/lib/data";
 import { faqLd, paths } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -13,13 +13,13 @@ export const metadata: Metadata = {
 };
 
 export default async function HelpPage() {
-  const categories = await listCategories();
+  const [categories, { homeFaqs, safetyPoints }, policies] = await Promise.all([listCategories(), getContent(), listPolicies()]);
   return (
     <>
       <JsonLd data={faqLd([...homeFaqs, ...categories.flatMap((c) => c.faqs)])} />
       <PageHeader eyebrow="Help centre" title="How can we help?" intro="Everything about ordering, activation, availability in your country, and refunds." />
       <div className="container-x scroll-mt-32 pt-12" id="safe">
-        <SafetySection id="safe-heading" withLink={false} />
+        <SafetySection id="safe-heading" withLink={false} points={safetyPoints} />
       </div>
       <div className="container-x grid gap-12 pt-16 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-14">

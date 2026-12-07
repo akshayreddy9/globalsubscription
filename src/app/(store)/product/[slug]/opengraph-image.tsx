@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { cheapestPlan, getCategory, getProduct, listProducts } from "@/lib/catalog";
+import { getSettings } from "@/lib/data";
 import { formatUsd } from "@/lib/money";
 import { OG_SIZE, renderOg } from "@/lib/og";
 
@@ -17,6 +18,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const category = await getCategory(product.category);
   const plan = cheapestPlan(product);
   return renderOg({
+    storeName: (await getSettings()).name,
     eyebrow: category?.name ?? "Premium",
     title: product.title,
     subtitle: product.tagline.length > 110 ? `${product.tagline.slice(0, 107)}…` : product.tagline,

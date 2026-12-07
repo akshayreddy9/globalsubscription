@@ -1,4 +1,5 @@
-export type CategorySlug = "streaming" | "music" | "ai-tools" | "productivity" | "vpn-security";
+/** Category slugs are managed in the admin panel, so any URL-safe string is valid. */
+export type CategorySlug = string;
 
 export interface Faq {
   q: string;

@@ -1,5 +1,6 @@
 import { site } from "@/config/site";
-import { cheapestPlan, isInStock, priceRange, type Category, type Product } from "@/lib/catalog";
+import { cheapestPlan, isInStock, priceRange, type Category, type Product } from "@/lib/catalog/logic";
+import type { SiteSettings } from "@/lib/settings/schema";
 import { centsToDecimal, formatUsd } from "@/lib/money";
 
 /* ---------- URLs ---------- */
@@ -15,6 +16,8 @@ export const paths = {
   help: () => "/help",
   reviews: () => "/reviews",
   policy: (slug: string) => `/policies/${slug}`,
+  request: () => "/request",
+  about: () => "/about",
 };
 
 export function absoluteUrl(path: string): string {
@@ -26,19 +29,21 @@ export function absoluteUrl(path: string): string {
 
 type JsonLd = Record<string, unknown>;
 
-export function organizationLd(): JsonLd {
-  const sameAs = [...site.socials.map((s) => s.url), site.reviewsUrl].filter(Boolean);
+type SeoSettings = Pick<SiteSettings, "name" | "contact" | "socials" | "reviewsUrl">;
+
+export function organizationLd(s: SeoSettings): JsonLd {
+  const sameAs = [...s.socials.map((x) => x.url), s.reviewsUrl].filter(Boolean);
   const contactPoint = [
-    { "@type": "ContactPoint", contactType: "customer support", email: site.contact.email, availableLanguage: ["English"] },
-    ...(site.contact.whatsapp ? [{ "@type": "ContactPoint", contactType: "customer support", telephone: `+${site.contact.whatsapp}`, availableLanguage: ["English"] }] : []),
+    { "@type": "ContactPoint", contactType: "customer support", email: s.contact.email, availableLanguage: ["English"] },
+    ...(s.contact.whatsapp ? [{ "@type": "ContactPoint", contactType: "customer support", telephone: `+${s.contact.whatsapp}`, availableLanguage: ["English"] }] : []),
   ];
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: site.name,
+    name: s.name,
     url: site.url,
     logo: absoluteUrl("/logo.png"),
-    email: site.contact.email,
+    email: s.contact.email,
     contactPoint,
     ...(sameAs.length ? { sameAs } : {}),
   };
@@ -53,11 +58,11 @@ export function faqLd(faqs: { q: string; a: string }[]): JsonLd | null {
   };
 }
 
-export function websiteLd(): JsonLd {
+export function websiteLd(s: Pick<SiteSettings, "name">): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: site.name,
+    name: s.name,
     url: site.url,
     inLanguage: "en",
     potentialAction: {
@@ -76,7 +81,7 @@ export function breadcrumbLd(items: { name: string; path: string }[]): JsonLd {
   };
 }
 
-export function productLd(product: Product, category: Category): JsonLd {
+export function productLd(product: Product, category: Category, s: Pick<SiteSettings, "name">): JsonLd {
   const { low, high } = priceRange(product);
   return {
     "@context": "https://schema.org",
@@ -96,7 +101,7 @@ export function productLd(product: Product, category: Category): JsonLd {
       highPrice: centsToDecimal(high),
       offerCount: product.plans.length,
       availability: isInStock(product) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-      seller: { "@type": "Organization", name: site.name },
+      seller: { "@type": "Organization", name: s.name },
       offers: product.plans.map((plan) => ({
         "@type": "Offer",
         name: `${product.title} — ${plan.label}`,
@@ -115,7 +120,7 @@ export function productLd(product: Product, category: Category): JsonLd {
  * characters once the "| <Store>" template suffix is added. Durations and price are words
  * people actually search ("1 year", "price").
  */
-export function productTitle(product: Product): string {
+export function productTitle(product: Product, s: Pick<SiteSettings, "name">): string {
   const plans = product.plans.filter((p) => p.inStock).length ? product.plans.filter((p) => p.inStock) : product.plans;
   const from = formatUsd(cheapestPlan(product).priceCents);
   const months = plans.map((p) => p.months).filter((m): m is number => Boolean(m));
@@ -124,7 +129,7 @@ export function productTitle(product: Product): string {
       ? months[0] % 12 === 0 ? `${months[0] / 12} Year` : `${months[0]} Month`
       : `${months.slice(0, -1).join(", ")} & ${months.at(-1)} Months`
     : "";
-  const budget = 60 - ` | ${site.name}`.length;
+  const budget = 60 - ` | ${s.name}`.length;
   const candidates = [
     durations && `${product.title} ${durations} from ${from} | Own Account`,
     `${product.title} from ${from} | Own Account`,

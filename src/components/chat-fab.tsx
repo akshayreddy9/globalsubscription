@@ -2,9 +2,9 @@
 
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { site } from "@/config/site";
 import { channelHref, channelLabels, enabledChannels, type Channel } from "@/lib/contact";
 import { currentShift } from "@/lib/hours";
+import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
 function subscribeMinute(cb: () => void) {
@@ -18,12 +18,13 @@ function subscribeMinute(cb: () => void) {
  */
 export function ChatFab() {
   const [open, setOpen] = useState(false);
+  const settings = useSettings();
   const minute = useSyncExternalStore(subscribeMinute, () => Math.floor(Date.now() / 60_000), () => null);
-  const isOpen = minute === null ? null : currentShift(new Date(minute * 60_000), site.supportHours).isOpen;
-  const channels = enabledChannels();
+  const isOpen = minute === null ? null : currentShift(new Date(minute * 60_000), settings.supportHours).isOpen;
+  const channels = enabledChannels(settings);
   const page = usePathname();
-  const hello = `Hi ${site.name}! I have a question${page && page !== "/" ? ` about ${page}` : ""}.`;
-  const reply = isOpen === false ? "We're offline now — we reply when the team is back." : "Usually replies within 15 minutes.";
+  const hello = `Hi ${settings.name}! I have a question${page && page !== "/" ? ` about ${page}` : ""}.`;
+  const reply = isOpen === false ? "We're offline now — we reply when the team is back." : `Usually replies within ${settings.replyMinutes} minutes.`;
 
   return (
     <div className="fixed right-4 bottom-4 z-40 transition-[bottom] duration-200 sm:right-5 sm:bottom-5 [body[data-buybar]_&]:bottom-24">
@@ -38,7 +39,7 @@ export function ChatFab() {
             {channels.map((c: Channel) => (
               <a
                 key={c}
-                href={channelHref(c, hello)}
+                href={channelHref(settings, c, hello)}
                 {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
                 className={`btn h-11 w-full justify-start ${c === "whatsapp" ? "bg-[#25d366] text-[#052e14]" : c === "telegram" ? "bg-[#2aabee] text-[#03203a]" : "btn-ghost"}`}
               >

@@ -37,7 +37,13 @@ export const homeFaqs: Faq[] = [
  * "Is this safe?" — the #1 worry of buyers in this market (competitors answer it with
  * "Is this legal?" and "Is Primingo legit?" pages). Plain answers, no claims we can't back.
  */
-export const safetyPoints: { icon: "key" | "lock" | "refresh" | "shield"; title: string; body: string }[] = [
+export interface SafetyPoint {
+  icon: "key" | "lock" | "refresh" | "shield";
+  title: string;
+  body: string;
+}
+
+export const safetyPoints: SafetyPoint[] = [
   { icon: "key", title: "It's your account", body: "We activate the plan on an account you already own, using a link, code or key. Your history, playlists and settings stay yours." },
   { icon: "lock", title: "We never ask for passwords", body: "No step of any order needs your password. If anyone claiming to be us asks for one, don't share it — report it to us." },
   { icon: "refresh", title: "Covered for the whole plan", body: "If a plan stops working through no action of yours, we fix it, replace it or refund the unused days — not just for 24 hours." },

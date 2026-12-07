@@ -1,5 +1,4 @@
 import { ImageResponse } from "next/og";
-import { site } from "@/config/site";
 
 /*
  * Share images (1200×630) for links sent on WhatsApp, Telegram and social networks, and the
@@ -10,6 +9,7 @@ import { site } from "@/config/site";
 export const OG_SIZE = { width: 1200, height: 630 };
 
 export interface OgCard {
+  storeName: string;
   eyebrow: string;
   title: string;
   subtitle?: string;
@@ -41,7 +41,7 @@ export function renderOg(card: OgCard): ImageResponse {
             <div style={{ display: "flex", fontSize: 26, letterSpacing: 6, textTransform: "uppercase", opacity: 0.85 }}>{card.eyebrow}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 700 }}>
               <div style={{ width: 44, height: 44, borderRadius: 14, background: LIME, display: "flex" }} />
-              {site.name}
+              {card.storeName}
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>

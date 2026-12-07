@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { safetyPoints } from "@/lib/content";
+import type { SafetyPoint } from "@/lib/content";
 import { paths } from "@/lib/seo";
 import { Icon, SectionHeading } from "./ui";
 
 /** "Is this safe?" explainer, shown on the home page and in the help centre. */
-export function SafetySection({ id = "safe", withLink = true }: { id?: string; withLink?: boolean }) {
+export function SafetySection({ points, id = "safe", withLink = true }: { points: SafetyPoint[]; id?: string; withLink?: boolean }) {
+  if (points.length === 0) return null;
   return (
     <section aria-labelledby={id}>
       <SectionHeading
@@ -21,7 +22,7 @@ export function SafetySection({ id = "safe", withLink = true }: { id?: string; w
         }
       />
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {safetyPoints.map((p) => (
+        {points.map((p) => (
           <li key={p.title} className="card relative overflow-hidden p-6">
             <div aria-hidden className="absolute -top-10 -right-10 size-28 rounded-full bg-lime/10 blur-2xl" />
             <span className="grid size-11 place-items-center rounded-xl bg-lime/10 text-lime">

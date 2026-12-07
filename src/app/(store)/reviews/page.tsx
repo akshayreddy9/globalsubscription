@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon, PageHeader } from "@/components/ui";
-import { site } from "@/config/site";
+import { getSettings } from "@/lib/data";
 import { paths } from "@/lib/seo";
 
 // Thin until real reviews exist, so kept out of the index.
@@ -10,7 +10,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function ReviewsPage() {
+export default async function ReviewsPage() {
+  const settings = await getSettings();
   return (
     <>
       <PageHeader eyebrow="Reviews" title="Real reviews only" intro="We only publish reviews from customers with a confirmed order. No copied ratings, no five-stars from nowhere." />
@@ -28,8 +29,8 @@ export default function ReviewsPage() {
             <Link href={paths.contact()} className="btn btn-primary">
               Share feedback
             </Link>
-            {site.reviewsUrl && (
-              <a href={site.reviewsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+            {settings.reviewsUrl && (
+              <a href={settings.reviewsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
                 Review us publicly
               </a>
             )}

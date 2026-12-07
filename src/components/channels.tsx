@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { channelHref, channelLabels, enabledChannels, type Channel } from "@/lib/contact";
+import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
 /**
@@ -22,6 +23,7 @@ export function ChannelButtons({
   verb?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const settings = useSettings();
 
   async function send(channel: Channel) {
     if (formRef.current && !formRef.current.reportValidity()) return;
@@ -34,11 +36,11 @@ export function ChannelButtons({
       } catch {
         /* clipboard blocked — the chat still opens */
       }
-      window.open(channelHref("telegram"), "_blank", "noopener");
+      window.open(channelHref(settings, "telegram"), "_blank", "noopener");
     } else if (channel === "whatsapp") {
-      window.open(channelHref("whatsapp", message), "_blank", "noopener");
+      window.open(channelHref(settings, "whatsapp", message), "_blank", "noopener");
     } else {
-      window.location.assign(channelHref("email", message, subject));
+      window.location.assign(channelHref(settings, "email", message, subject));
     }
     onSent?.(channel);
   }
@@ -52,7 +54,7 @@ export function ChannelButtons({
   return (
     <div>
       <div className="flex flex-col gap-2.5">
-        {enabledChannels().map((c, i) => (
+        {enabledChannels(settings).map((c, i) => (
           <button key={c} type="button" onClick={() => send(c)} className={`btn h-12 w-full text-base ${i === 0 && c === "email" ? "btn-primary" : style[c]}`}>
             <Icon name={c === "email" ? "mail" : "chat"} className="size-5" />
             {verb} via {channelLabels[c]}
