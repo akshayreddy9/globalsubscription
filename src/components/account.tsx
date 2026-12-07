@@ -2,10 +2,44 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { createApiKeyAction, openBalanceAction, requestCodeAction, signOutAction, verifyCodeAction } from "@/lib/account/actions";
+import { createApiKeyAction, demoSignInAction, openBalanceAction, requestCodeAction, signOutAction, verifyCodeAction } from "@/lib/account/actions";
 import { Icon } from "./ui";
 
 /* Customer account: passwordless sign-in, sign-out, API key and "add balance". */
+
+export function DemoSignIn() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="card grid gap-3 border-lime/30 p-6">
+      <div>
+        <h2 className="text-lg font-semibold">Try the demo account</h2>
+        <p className="mt-1 text-sm text-fg-2">One click, no email needed. It&apos;s shared with everyone trying the site, so don&apos;t enter real personal details.</p>
+      </div>
+      <button
+        type="button"
+        disabled={pending}
+        className="btn btn-primary justify-self-start"
+        onClick={() =>
+          start(async () => {
+            setError(null);
+            const r = await demoSignInAction();
+            if (r.ok) router.refresh();
+            else setError(r.error);
+          })
+        }
+      >
+        {pending ? "Signing in…" : "Sign in to the demo account"}
+      </button>
+      {error && (
+        <p role="alert" className="text-sm text-bad">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function SignInForm({ available }: { available: boolean }) {
   const router = useRouter();

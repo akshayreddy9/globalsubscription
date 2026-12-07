@@ -6,7 +6,7 @@ import { consumeLoginCode, saveLoginCode } from "@/lib/db/customers";
 import { openWallet, rotateKey, walletForCustomer } from "@/lib/db/resellers";
 import { clientIp } from "@/lib/ip";
 import { sendLoginCode } from "./email";
-import { cleanCode, codeSecret, hashCode, makeCode, normaliseEmail } from "./logic";
+import { DEMO_EMAIL, cleanCode, codeSecret, demoEnabled, hashCode, makeCode, normaliseEmail } from "./logic";
 import { currentCustomer, endSession, startSession } from "./session";
 
 /*
@@ -45,6 +45,14 @@ export async function verifyCodeAction(rawEmail: string, rawCode: string): Promi
   if (check === "locked") return { ok: false, error: "Too many wrong codes. Ask for a new code." };
   if (check === "expired") return { ok: false, error: "That code has expired. Ask for a new code." };
   await startSession(email);
+  return { ok: true };
+}
+
+/** One-click sign-in to the shared demo account, only while ACCOUNT_DEMO=1. */
+export async function demoSignInAction(): Promise<Result> {
+  if (!demoEnabled()) return { ok: false, error: "The demo account is switched off." };
+  if (!(await allow(`demo-ip:${await clientIp()}`, 20, HOUR))) return { ok: false, error: "Too many tries. Please wait a little." };
+  await startSession(DEMO_EMAIL);
   return { ok: true };
 }
 

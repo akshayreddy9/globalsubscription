@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AddBalance, ApiKeyPanel, SignInForm, SignOutButton } from "@/components/account";
+import { AddBalance, ApiKeyPanel, DemoSignIn, SignInForm, SignOutButton } from "@/components/account";
 import { Icon, PageHeader } from "@/components/ui";
 import { signInAvailable } from "@/lib/account/email";
+import { DEMO_EMAIL, demoEnabled } from "@/lib/account/logic";
 import { currentCustomer } from "@/lib/account/session";
 import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
 import { getSettings } from "@/lib/data";
@@ -42,7 +43,9 @@ async function AccountArea() {
   if (!customer) {
     return (
       <div className="mx-auto grid max-w-md gap-4">
-        <SignInForm available={signInAvailable()} />
+        {demoEnabled() && <DemoSignIn />}
+        {/* With the demo on and email not set up yet, the demo is the only way in. */}
+        {(signInAvailable() || !demoEnabled()) && <SignInForm available={signInAvailable()} />}
       </div>
     );
   }
@@ -64,6 +67,11 @@ async function AccountArea() {
         </p>
         <SignOutButton />
       </div>
+      {customer.email === DEMO_EMAIL && (
+        <p className="rounded-2xl border border-coral/30 bg-coral/10 p-4 text-sm text-fg-2">
+          <strong className="text-coral">Demo account.</strong> Everyone trying the site shares it, so others can see what you do here. Don&apos;t enter real names, emails or payment details.
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card grid content-start gap-4 p-6">
