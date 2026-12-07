@@ -3,7 +3,7 @@ import { formatUsd } from "@/lib/money";
 
 export interface ResolvedLine {
   product: Pick<Product, "slug" | "title">;
-  plan: Pick<Plan, "id" | "label" | "priceCents" | "inStock">;
+  plan: Pick<Plan, "id" | "label" | "priceCents" | "inStock" | "months">;
   qty: number;
 }
 
@@ -23,14 +23,15 @@ export function cartTotalCents(lines: ResolvedLine[]): number {
  * Plain-text order request sent to the support team. It carries product and plan ids so staff
  * re-price from the catalog — the total here is informational and never trusted as a charge.
  */
-export function buildOrderMessage(lines: ResolvedLine[], customer: Customer, estimate?: string): string {
+export function buildOrderMessage(lines: ResolvedLine[], customer: Customer, estimate?: string, order?: { id: string; discountCents: number; totalCents: number; coupon: string | null }): string {
   const items = lines.map((l, i) => `${i + 1}. ${l.product.title} — ${l.plan.label} × ${l.qty} = ${formatUsd(l.plan.priceCents * l.qty)} [${l.plan.id}]`);
-  const total = formatUsd(cartTotalCents(lines));
+  const total = formatUsd(order ? order.totalCents : cartTotalCents(lines));
   return [
-    "New order request",
+    order ? `New order ${order.id}` : "New order request",
     "",
     ...items,
     "",
+    order && order.discountCents > 0 ? `Discount (${order.coupon}): −${formatUsd(order.discountCents)}` : null,
     `Total: ${total} USD${estimate ? ` (≈ ${estimate})` : ""}`,
     "",
     `Name: ${customer.name}`,

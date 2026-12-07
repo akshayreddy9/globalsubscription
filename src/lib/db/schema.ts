@@ -1,0 +1,107 @@
+import type { Client } from "@libsql/client";
+import { categories as seedCategories, products as seedProducts } from "@/lib/catalog/seed";
+import { homeFaqs, policies as seedPolicies, safetyPoints } from "@/lib/content";
+import { productSlugRedirects } from "@/lib/redirects";
+import { defaultSettings } from "@/lib/settings/schema";
+
+/*
+ * Schema and first-run seed. Catalog entities are stored as JSON documents (validated by
+ * the admin forms) with indexed columns for lookups and ordering; operational records
+ * (orders, reviews, requests, coupons) get real columns.
+ * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
+ */
+
+const SCHEMA_VERSION = 2;
+
+const TABLES = [
+  `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS categories (slug TEXT PRIMARY KEY, position INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS products (
+     id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, category TEXT NOT NULL,
+     position INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+     data TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS policies (slug TEXT PRIMARY KEY, position INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS redirects (from_slug TEXT PRIMARY KEY, to_slug TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS orders (
+     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+     status TEXT NOT NULL, channel TEXT NOT NULL,
+     customer_name TEXT NOT NULL, customer_email TEXT NOT NULL, customer_phone TEXT, country TEXT,
+     lines TEXT NOT NULL, subtotal_cents INTEGER NOT NULL, discount_cents INTEGER NOT NULL DEFAULT 0,
+     total_cents INTEGER NOT NULL, coupon TEXT, note TEXT, admin_note TEXT,
+     delivered_at TEXT, review_token TEXT)`,
+  `CREATE INDEX IF NOT EXISTS orders_email ON orders (customer_email)`,
+  `CREATE INDEX IF NOT EXISTS orders_created ON orders (created_at)`,
+  `CREATE TABLE IF NOT EXISTS reviews (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, product_slug TEXT NOT NULL,
+     order_id TEXT NOT NULL, name TEXT NOT NULL, country TEXT, rating INTEGER NOT NULL,
+     body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', reply TEXT)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS reviews_order_product ON reviews (order_id, product_slug)`,
+  `CREATE TABLE IF NOT EXISTS requests (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, kind TEXT NOT NULL,
+     product TEXT NOT NULL, product_slug TEXT, contact TEXT NOT NULL, country TEXT, note TEXT,
+     status TEXT NOT NULL DEFAULT 'open')`,
+  `CREATE TABLE IF NOT EXISTS coupons (
+     code TEXT PRIMARY KEY, kind TEXT NOT NULL, value INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1,
+     min_cents INTEGER NOT NULL DEFAULT 0, max_uses INTEGER, uses INTEGER NOT NULL DEFAULT 0,
+     expires_at TEXT, note TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)`,
+  // v2: rate limits for public forms (orders, tracking, reviews, requests).
+  `CREATE TABLE IF NOT EXISTS hits (bucket TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS hits_bucket ON hits (bucket, at)`,
+  `CREATE INDEX IF NOT EXISTS reviews_product ON reviews (product_slug, status)`,
+];
+
+const upgrades: Record<number, string[]> = {
+  // New tables are created by TABLES above; list ALTER TABLE steps here, e.g. 3: ["ALTER TABLE ..."].
+};
+
+async function currentVersion(c: Client): Promise<number> {
+  try {
+    const row = (await c.execute("SELECT value FROM meta WHERE key = 'schema_version'")).rows[0];
+    return row ? Number(row.value) : 0;
+  } catch {
+    return 0; // no meta table yet
+  }
+}
+
+export async function migrate(c: Client): Promise<void> {
+  // Fast path with no writes: many build workers open the same file at once.
+  if ((await currentVersion(c)) === SCHEMA_VERSION) return;
+  await c.batch(TABLES, "write");
+  const row = (await c.execute("SELECT value FROM meta WHERE key = 'schema_version'")).rows[0];
+  let version = row ? Number(row.value) : 0;
+
+  if (version === 0) {
+    await seed(c);
+    version = SCHEMA_VERSION;
+  }
+  while (version < SCHEMA_VERSION) {
+    version += 1;
+    const steps = upgrades[version] ?? [];
+    if (steps.length) await c.batch(steps, "write");
+  }
+  await c.execute({ sql: "INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", args: [String(version)] });
+}
+
+/** First run only: copies the sample catalog, content and default settings into the database. */
+async function seed(c: Client): Promise<void> {
+  const now = new Date().toISOString();
+  const already = (await c.execute("SELECT COUNT(*) AS n FROM products")).rows[0];
+  if (Number(already?.n ?? 0) > 0) return;
+
+  await c.batch(
+    [
+      { sql: "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('site', ?, ?)", args: [JSON.stringify(defaultSettings), now] },
+      { sql: "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('content', ?, ?)", args: [JSON.stringify({ homeFaqs, safetyPoints }), now] },
+      ...seedCategories.map((cat, i) => ({ sql: "INSERT OR IGNORE INTO categories (slug, position, data) VALUES (?, ?, ?)", args: [cat.slug, i, JSON.stringify(cat)] })),
+      ...seedProducts.map((p, i) => ({
+        sql: "INSERT OR IGNORE INTO products (id, slug, category, position, active, data, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)",
+        args: [p.id, p.slug, p.category, i, JSON.stringify(p), now],
+      })),
+      ...seedPolicies.map((p, i) => ({ sql: "INSERT OR IGNORE INTO policies (slug, position, data) VALUES (?, ?, ?)", args: [p.slug, i, JSON.stringify(p)] })),
+      ...Object.entries(productSlugRedirects).map(([from, to]) => ({ sql: "INSERT OR IGNORE INTO redirects (from_slug, to_slug, created_at) VALUES (?, ?, ?)", args: [from, to, now] })),
+    ],
+    "write",
+  );
+}

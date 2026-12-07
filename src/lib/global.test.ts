@@ -3,10 +3,21 @@ import { currencyForCountry, guessCountry } from "@/config/countries";
 import { getProduct } from "@/lib/catalog";
 import { currentShift, zonedTimeToInstant } from "./hours";
 import { buildOrderMessage, cartTotalCents } from "./order-message";
-import { resolveRoute } from "./routing";
+import { resolveRoute as resolve, type RouteIndex } from "./routing";
 import { absoluteUrl, productLd } from "./seo";
 import { buildSitemap } from "./sitemap";
 import { getCategory } from "./catalog";
+import { categories, products } from "./catalog/seed";
+import { policies } from "./content";
+import { productSlugRedirects } from "./redirects";
+
+const index: RouteIndex = {
+  products: new Set(products.map((p) => p.slug)),
+  categories: new Set(categories.map((c) => c.slug)),
+  policies: new Set(policies.map((p) => p.slug)),
+  redirects: productSlugRedirects,
+};
+const resolveRoute = (path: string) => resolve(path, index);
 
 describe("country & currency detection", () => {
   it("trusts the device time zone over an en-US browser language", () => {
@@ -57,6 +68,12 @@ describe("routing", () => {
   it("404s unknown slugs and deep paths", () => {
     for (const p of ["/category/nope", "/product/nope", "/policies/nope", "/product/spotify-premium/extra", "/product"]) expect(resolveRoute(p)).toEqual({ kind: "not_found" });
   });
+  it("serves share images under existing pages only, following renames", () => {
+    expect(resolveRoute("/product/spotify-premium/opengraph-image")).toEqual({ kind: "ok" });
+    expect(resolveRoute("/category/music/opengraph-image")).toEqual({ kind: "ok" });
+    expect(resolveRoute("/product/nope/opengraph-image")).toEqual({ kind: "not_found" });
+    expect(resolveRoute("/product/youtube-premium-music/opengraph-image")).toEqual({ kind: "redirect", location: "/product/youtube-premium/opengraph-image" });
+  });
   it("redirects renamed slugs and trailing slashes", () => {
     expect(resolveRoute("/product/youtube-premium-music")).toEqual({ kind: "redirect", location: "/product/youtube-premium" });
     expect(resolveRoute("/shop/")).toEqual({ kind: "redirect", location: "/shop" });
@@ -66,9 +83,11 @@ describe("routing", () => {
 describe("SEO", () => {
   it("structured data reflects real prices and has no ratings", async () => {
     const yt = (await getProduct("youtube-premium"))!;
-    const ld = productLd(yt, (await getCategory("streaming"))!) as { offers: Record<string, unknown> };
+    const ld = productLd(yt, (await getCategory("streaming"))!, { name: "Test" }) as { offers: Record<string, unknown>; image?: string };
     expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: "4.99", highPrice: "44.99", offerCount: 4 });
     expect(ld).not.toHaveProperty("aggregateRating");
+    expect(ld.image).toContain("/product/youtube-premium/opengraph-image");
+    expect((ld.offers.offers as unknown[]).length).toBe(4);
   });
 
   it("sitemap lists products and categories but no cart, search or draft policies", async () => {

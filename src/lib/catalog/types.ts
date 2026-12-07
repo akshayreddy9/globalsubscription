@@ -1,4 +1,5 @@
-export type CategorySlug = "streaming" | "music" | "ai-tools" | "productivity" | "vpn-security";
+/** Category slugs are managed in the admin panel, so any URL-safe string is valid. */
+export type CategorySlug = string;
 
 export interface Faq {
   q: string;
@@ -62,4 +63,9 @@ export interface Product {
   related: string[];
   featured: boolean;
   updatedAt: string;
+  /** Optional card tag such as "Bestseller" or "New" (set in the admin). */
+  badge?: string;
+  /** Optional overrides for the search title and description. */
+  seoTitle?: string;
+  seoDescription?: string;
 }

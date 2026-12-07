@@ -1,5 +1,6 @@
 import { site } from "@/config/site";
-import { cheapestPlan, isInStock, priceRange, type Category, type Product } from "@/lib/catalog";
+import { cheapestPlan, isInStock, priceRange, type Category, type Product } from "@/lib/catalog/logic";
+import type { SiteSettings } from "@/lib/settings/schema";
 import { centsToDecimal, formatUsd } from "@/lib/money";
 
 /* ---------- URLs ---------- */
@@ -15,6 +16,8 @@ export const paths = {
   help: () => "/help",
   reviews: () => "/reviews",
   policy: (slug: string) => `/policies/${slug}`,
+  request: () => "/request",
+  about: () => "/about",
 };
 
 export function absoluteUrl(path: string): string {
@@ -26,15 +29,40 @@ export function absoluteUrl(path: string): string {
 
 type JsonLd = Record<string, unknown>;
 
-export function organizationLd(): JsonLd {
-  return { "@context": "https://schema.org", "@type": "Organization", name: site.name, url: site.url, email: site.contact.email };
+type SeoSettings = Pick<SiteSettings, "name" | "contact" | "socials" | "reviewsUrl">;
+
+export function organizationLd(s: SeoSettings): JsonLd {
+  const sameAs = [...s.socials.map((x) => x.url), s.reviewsUrl].filter(Boolean);
+  const contactPoint = [
+    { "@type": "ContactPoint", contactType: "customer support", email: s.contact.email, availableLanguage: ["English"] },
+    ...(s.contact.whatsapp ? [{ "@type": "ContactPoint", contactType: "customer support", telephone: `+${s.contact.whatsapp}`, availableLanguage: ["English"] }] : []),
+  ];
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: s.name,
+    url: site.url,
+    logo: absoluteUrl("/logo.png"),
+    email: s.contact.email,
+    contactPoint,
+    ...(sameAs.length ? { sameAs } : {}),
+  };
 }
 
-export function websiteLd(): JsonLd {
+export function faqLd(faqs: { q: string; a: string }[]): JsonLd | null {
+  if (faqs.length === 0) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
+}
+
+export function websiteLd(s: Pick<SiteSettings, "name">): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: site.name,
+    name: s.name,
     url: site.url,
     inLanguage: "en",
     potentialAction: {
@@ -53,7 +81,16 @@ export function breadcrumbLd(items: { name: string; path: string }[]): JsonLd {
   };
 }
 
-export function productLd(product: Product, category: Category): JsonLd {
+/**
+ * Product structured data. Ratings are only included when real, approved reviews exist and are
+ * shown on the same page, as Google requires — never invented or copied.
+ */
+export function productLd(
+  product: Product,
+  category: Category,
+  s: Pick<SiteSettings, "name">,
+  reviews: { name: string; rating: number; body: string; createdAt: string }[] = [],
+): JsonLd {
   const { low, high } = priceRange(product);
   return {
     "@context": "https://schema.org",
@@ -64,6 +101,8 @@ export function productLd(product: Product, category: Category): JsonLd {
     category: category.name,
     sku: product.id,
     url: absoluteUrl(paths.product(product.slug)),
+    // Generated share image (src/app/product/[slug]/opengraph-image.tsx); Product rich results need one.
+    image: absoluteUrl(`${paths.product(product.slug)}/opengraph-image`),
     offers: {
       "@type": "AggregateOffer",
       priceCurrency: "USD",
@@ -71,9 +110,61 @@ export function productLd(product: Product, category: Category): JsonLd {
       highPrice: centsToDecimal(high),
       offerCount: product.plans.length,
       availability: isInStock(product) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-      seller: { "@type": "Organization", name: site.name },
+      seller: { "@type": "Organization", name: s.name },
+      offers: product.plans.map((plan) => ({
+        "@type": "Offer",
+        name: `${product.title} — ${plan.label}`,
+        sku: plan.id,
+        price: centsToDecimal(plan.priceCents),
+        priceCurrency: "USD",
+        availability: plan.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        url: absoluteUrl(paths.product(product.slug)),
+      })),
     },
+    ...(reviews.length
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1),
+            reviewCount: reviews.length,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: reviews.slice(0, 10).map((r) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: r.name },
+            datePublished: r.createdAt.slice(0, 10),
+            reviewBody: r.body,
+            reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+          })),
+        }
+      : {}),
   };
+}
+
+/**
+ * Search title: "<Product> — <durations> from <price> | Own Account", trimmed to fit ~60
+ * characters once the "| <Store>" template suffix is added. Durations and price are words
+ * people actually search ("1 year", "price").
+ */
+export function productTitle(product: Product, s: Pick<SiteSettings, "name">): string {
+  if (product.seoTitle) return product.seoTitle;
+  const plans = product.plans.filter((p) => p.inStock).length ? product.plans.filter((p) => p.inStock) : product.plans;
+  const from = formatUsd(cheapestPlan(product).priceCents);
+  const months = plans.map((p) => p.months).filter((m): m is number => Boolean(m));
+  const durations = months.length
+    ? months.length === 1
+      ? months[0] % 12 === 0 ? `${months[0] / 12} Year` : `${months[0]} Month`
+      : `${months.slice(0, -1).join(", ")} & ${months.at(-1)} Months`
+    : "";
+  const budget = 60 - ` | ${s.name}`.length;
+  const candidates = [
+    durations && `${product.title} ${durations} from ${from} | Own Account`,
+    `${product.title} from ${from} | Own Account`,
+    `${product.title} from ${from}`,
+    product.title,
+  ].filter(Boolean) as string[];
+  return candidates.find((t) => t.length <= budget) ?? product.title;
 }
 
 export function itemListLd(products: Product[]): JsonLd {
@@ -85,6 +176,9 @@ export function itemListLd(products: Product[]): JsonLd {
 }
 
 export function productDescription(product: Product): string {
+  if (product.seoDescription) return product.seoDescription;
   const from = isInStock(product) ? ` From ${formatUsd(cheapestPlan(product).priceCents)}.` : "";
+  const full = `${product.tagline}${from} Own account, no password, full-term warranty.`;
+  if (full.length <= 160) return full;
   return `${product.tagline}${from}`.slice(0, 160);
 }

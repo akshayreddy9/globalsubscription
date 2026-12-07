@@ -1,0 +1,168 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import { z } from "zod";
+import { readProducts, readSettings } from "@/lib/db/repo";
+import { allow, insertOrder, insertRequest, readCoupon, readOrder, readOrderByReviewToken, upsertReview } from "@/lib/db/ops";
+import { clientIp } from "@/lib/ip";
+import { applyCoupon, makeOrderId, normaliseCode, priceCart, type CartLineInput, type PricedLine } from "@/lib/orders/pricing";
+import { TAGS } from "@/lib/tags";
+
+/*
+ * Public actions used by the storefront. Anything a visitor sends is validated and
+ * rate-limited here; prices always come from the database, never from the browser.
+ */
+
+const HOUR = 3600_000;
+
+const linesSchema = z.array(z.object({ slug: z.string().max(80), planId: z.string().max(60), qty: z.number().int().min(1).max(99) })).min(1).max(20);
+
+async function pricedProducts() {
+  return (await readProducts()).map((r) => r.product);
+}
+
+/* ---------- Coupons ---------- */
+
+export type CouponCheck = { ok: true; code: string; discountCents: number; totalCents: number } | { ok: false; error: string };
+
+export async function checkCouponAction(rawCode: string, lines: CartLineInput[]): Promise<CouponCheck> {
+  if (!(await allow(`coupon:${await clientIp()}`, 30, HOUR))) return { ok: false, error: "Too many tries. Please wait a little." };
+  const code = normaliseCode(String(rawCode ?? ""));
+  const parsedLines = linesSchema.safeParse(lines);
+  if (!code || !parsedLines.success) return { ok: false, error: "Enter a code." };
+  const priced = priceCart(parsedLines.data, await pricedProducts());
+  if (!priced.ok) return priced;
+  const applied = applyCoupon(priced, await readCoupon(code));
+  if (!applied.ok) return applied;
+  return { ok: true, code, discountCents: applied.discountCents, totalCents: applied.totalCents };
+}
+
+/* ---------- Orders ---------- */
+
+const orderSchema = z.object({
+  lines: linesSchema,
+  channel: z.enum(["whatsapp", "telegram", "email"]),
+  coupon: z.string().max(40).optional(),
+  customer: z.object({
+    name: z.string().trim().min(1, "Enter your name").max(80),
+    email: z.email({ message: "Enter a valid email" }).max(120),
+    phone: z.string().trim().max(30).optional(),
+    country: z.string().trim().max(60).optional(),
+    note: z.string().trim().max(500).optional(),
+  }),
+});
+
+export type PlaceOrderResult =
+  | { ok: true; orderId: string; lines: PricedLine[]; subtotalCents: number; discountCents: number; totalCents: number; coupon: string | null }
+  | { ok: false; error: string };
+
+export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult> {
+  const parsed = orderSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your details and try again." };
+  if (!(await allow(`order:${await clientIp()}`, 10, HOUR))) return { ok: false, error: "Too many orders from this connection. Please message us directly." };
+
+  const { lines, channel, customer } = parsed.data;
+  let priced = priceCart(lines, await pricedProducts());
+  if (!priced.ok) return priced;
+  const code = parsed.data.coupon ? normaliseCode(parsed.data.coupon) : "";
+  if (code) {
+    priced = applyCoupon(priced, await readCoupon(code));
+    if (!priced.ok) return priced;
+  }
+
+  const settings = await readSettings();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const id = makeOrderId(settings.orderPrefix);
+    const saved = await insertOrder({
+      id,
+      channel,
+      customerName: customer.name,
+      customerEmail: customer.email,
+      customerPhone: customer.phone || null,
+      country: customer.country || null,
+      lines: priced.lines,
+      subtotalCents: priced.subtotalCents,
+      discountCents: priced.discountCents,
+      totalCents: priced.totalCents,
+      coupon: priced.coupon,
+      note: customer.note || null,
+    });
+    if (saved.ok) return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon };
+    if (saved.reason === "coupon_used_up") return { ok: false, error: "That code has just been fully used. Remove it to continue." };
+  }
+  return { ok: false, error: "We couldn't save your order. Please try again." };
+}
+
+/* ---------- Tracking ---------- */
+
+export type TrackResult =
+  | { ok: true; order: { id: string; status: string; createdAt: string; updatedAt: string; deliveredAt: string | null; lines: PricedLine[]; totalCents: number; discountCents: number; reviewToken: string | null } }
+  | { ok: false; error: string };
+
+export async function trackOrderAction(_prev: TrackResult | null, form: FormData): Promise<TrackResult> {
+  if (!(await allow(`track:${await clientIp()}`, 20, HOUR))) return { ok: false, error: "Too many lookups. Please wait a little or message us." };
+  const id = String(form.get("order") ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!id || !email) return { ok: false, error: "Enter your order number and email." };
+  const order = await readOrder(id);
+  // Same message whether the order or the email is wrong, so order numbers can't be probed.
+  if (!order || order.customerEmail !== email) return { ok: false, error: "We couldn't find an order with that number and email. Check both, or message us." };
+  return {
+    ok: true,
+    order: { id: order.id, status: order.status, createdAt: order.createdAt, updatedAt: order.updatedAt, deliveredAt: order.deliveredAt, lines: order.lines, totalCents: order.totalCents, discountCents: order.discountCents, reviewToken: order.reviewToken },
+  };
+}
+
+/* ---------- Reviews ---------- */
+
+const reviewSchema = z.object({
+  name: z.string().trim().min(1, "Enter the name to show").max(40),
+  country: z.string().trim().max(40).optional(),
+  reviews: z
+    .array(z.object({ productSlug: z.string().max(80), rating: z.number().int().min(1, "Pick a star rating").max(5), body: z.string().trim().min(10, "Write at least a sentence (10+ characters)").max(1500) }))
+    .min(1)
+    .max(20),
+});
+
+export async function submitReviewAction(token: string, input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!(await allow(`review:${await clientIp()}`, 20, HOUR))) return { ok: false, error: "Too many submissions. Please wait a little." };
+  const order = await readOrderByReviewToken(String(token));
+  if (!order) return { ok: false, error: "This review link isn't valid any more." };
+  const parsed = reviewSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your review." };
+  const bought = new Set(order.lines.map((l) => l.slug));
+  for (const r of parsed.data.reviews) {
+    // Only products that were actually in this order can be reviewed with its link.
+    if (!bought.has(r.productSlug)) continue;
+    await upsertReview({ productSlug: r.productSlug, orderId: order.id, name: parsed.data.name, country: parsed.data.country || null, rating: r.rating, body: r.body });
+  }
+  updateTag(TAGS.reviews);
+  return { ok: true };
+}
+
+/* ---------- Requests & restock alerts ---------- */
+
+const requestSchema = z.object({
+  kind: z.enum(["request", "restock"]),
+  product: z.string().trim().min(2, "Tell us which service").max(120),
+  productSlug: z.string().max(80).optional(),
+  contact: z.string().trim().min(5, "Add an email or WhatsApp number so we can reply").max(120),
+  country: z.string().trim().max(60).optional(),
+  note: z.string().trim().max(500).optional(),
+});
+
+export type RequestResult = { ok: true } | { ok: false; error: string } | null;
+
+export async function requestAction(_prev: RequestResult, form: FormData): Promise<RequestResult> {
+  // Honeypot: real visitors never fill the hidden "website" field.
+  if (String(form.get("website") ?? "")) return { ok: true };
+  if (!(await allow(`request:${await clientIp()}`, 10, HOUR))) return { ok: false, error: "Too many requests. Please wait a little or message us." };
+  const get = (k: string) => {
+    const v = form.get(k);
+    return v === null || v === "" ? undefined : String(v);
+  };
+  const parsed = requestSchema.safeParse({ kind: get("kind"), product: get("product"), productSlug: get("productSlug"), contact: get("contact"), country: get("country"), note: get("note") });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form." };
+  await insertRequest({ kind: parsed.data.kind, product: parsed.data.product, productSlug: parsed.data.productSlug ?? null, contact: parsed.data.contact, country: parsed.data.country ?? null, note: parsed.data.note ?? null });
+  return { ok: true };
+}

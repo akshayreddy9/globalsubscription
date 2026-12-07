@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import { COUNTRIES, countryName, currencyForCountry, isCountryCode } from "@/config/countries";
-import { CURRENCIES, RATES_AS_OF, isCurrencyCode } from "@/config/currencies";
-import { site } from "@/config/site";
-import { isAvailableIn, type Availability } from "@/lib/catalog";
+import { CURRENCIES, isCurrencyCode } from "@/config/currencies";
+import { isAvailableIn, type Availability } from "@/lib/catalog/logic";
 import { setPrefs, usePrefs } from "@/lib/client/store";
 import { currentShift } from "@/lib/hours";
 import { formatEstimate } from "@/lib/money";
+import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
 /* ---------- Prices ---------- */
@@ -16,10 +16,11 @@ import { Icon } from "./ui";
 /** Price in the visitor's display currency. Server render is exact USD; other currencies are marked "≈". */
 export function Price({ cents, className = "" }: { cents: number; className?: string }) {
   const { currency } = usePrefs();
+  const { rates } = useSettings();
   if (currency === "USD") return <span className={className}>{formatEstimate(cents, "USD", "en-US")}</span>;
   return (
     <span className={className} title={`Charged as ${formatEstimate(cents, "USD", "en-US")} USD`}>
-      ≈ {formatEstimate(cents, currency)}
+      ≈ {formatEstimate(cents, currency, undefined, rates[currency])}
     </span>
   );
 }
@@ -27,11 +28,12 @@ export function Price({ cents, className = "" }: { cents: number; className?: st
 /** Explains that non-USD prices are estimates. Renders nothing for USD shoppers. */
 export function CurrencyNote({ cents }: { cents?: number }) {
   const { currency } = usePrefs();
+  const { ratesAsOf } = useSettings();
   if (currency === "USD") return null;
   return (
     <p className="text-xs text-fg-3">
       {cents !== undefined && <>Charged as {formatEstimate(cents, "USD", "en-US")} USD. </>}
-      {currency} prices are estimates (rates from {RATES_AS_OF}); your bank sets the final amount.
+      {currency} prices are estimates (rates from {ratesAsOf}); your bank sets the final amount.
     </p>
   );
 }
@@ -50,12 +52,19 @@ export function PrefsPicker() {
 
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} className="flex items-center gap-2 rounded-full border border-edge bg-panel px-3 py-1.5 text-xs font-semibold text-fg-2 hover:border-edge-2 hover:text-fg">
+      <button
+        type="button"
+        onClick={() => ref.current?.showModal()}
+        className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-edge bg-panel px-3 text-xs font-semibold text-fg-2 hover:border-edge-2 hover:text-fg"
+      >
         <Icon name="globe" className="size-4 text-lime" />
-        <span className="max-w-28 truncate">{label}</span>
-        <span className="text-fg-3">·</span>
+        {/* Icon + currency only on small phones, so the header never overflows. */}
+        <span className="hidden max-w-28 truncate sm:inline">{label}</span>
+        <span className="hidden text-fg-3 sm:inline">·</span>
         <span className="font-mono">{prefs.currency}</span>
-        <span className="sr-only">— change country and currency</span>
+        <span className="sr-only">
+          {label} — change country and currency
+        </span>
       </button>
       <dialog ref={ref} className="m-auto w-[min(92vw,26rem)] rounded-[var(--radius-card)] border border-edge-2 bg-panel p-0 text-fg backdrop:bg-black/70 backdrop:backdrop-blur-sm">
         <form
@@ -219,14 +228,15 @@ function subscribeMinute(cb: () => void) {
 
 export function SupportStatus({ variant = "inline" }: { variant?: "inline" | "card" }) {
   const minute = useSyncExternalStore(subscribeMinute, () => Math.floor(Date.now() / 60_000), () => null);
-  const { open, close, timeZone } = site.supportHours;
+  const { supportHours } = useSettings();
+  const { open, close, timeZone } = supportHours;
 
   if (minute === null) {
     const text = `Delivery team hours ${open}–${close} (${timeZone})`;
     return variant === "card" ? <p className="text-sm text-fg-2">{text}</p> : <span>{text}</span>;
   }
 
-  const shift = currentShift(new Date(minute * 60_000), site.supportHours);
+  const shift = currentShift(new Date(minute * 60_000), supportHours);
   const fmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
   const range = `${fmt.format(shift.opens)} – ${fmt.format(shift.closes)}`;
   const dot = <span className={`inline-block size-2 rounded-full ${shift.isOpen ? "bg-good shadow-[0_0_0_4px_rgb(74_222_128/0.2)]" : "bg-fg-3"}`} />;

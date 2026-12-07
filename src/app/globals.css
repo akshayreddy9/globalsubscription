@@ -8,13 +8,15 @@
   --color-edge-2: #363c4e;
   --color-fg: #f3f4f8;
   --color-fg-2: #a9afc2;
-  --color-fg-3: #7a8197;
+  --color-fg-3: #838aa0; /* 4.5:1+ on night, panel and panel-2 (WCAG AA) */
   --color-lime: #c8ff3d;
   --color-lime-ink: #0b1200;
   --color-coral: #ff6b4a;
   --color-sky: #59c3ff;
   --color-good: #4ade80;
   --color-bad: #ff7a7a;
+  --color-warn: #ffb547;
+  --color-rating: #ffc94a;
 
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-unbounded), var(--font-manrope), ui-sans-serif, sans-serif;
@@ -26,6 +28,10 @@
   @keyframes marquee {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 }
 
@@ -84,6 +90,8 @@
   }
   .field {
     @apply h-11 w-full rounded-xl border border-edge-2 bg-panel-2 px-4 text-sm text-fg placeholder:text-fg-3 focus:border-lime focus:outline-none;
+    /* Keeps a field (and its validation bubble) clear of the sticky header when scrolled to. */
+    scroll-margin-top: 9rem;
   }
   .prose-store p {
     @apply mb-4 leading-relaxed text-fg-2;
@@ -106,4 +114,16 @@ details[open] .faq-icon {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Admin backdrop: soft glows behind the control room. */
+.admin-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, color-mix(in oklab, var(--color-lime) 9%, transparent), transparent 70%),
+    radial-gradient(50rem 30rem at -10% 110%, color-mix(in oklab, var(--color-sky) 8%, transparent), transparent 70%);
 }

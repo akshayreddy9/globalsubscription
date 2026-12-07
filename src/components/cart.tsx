@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { countryName } from "@/config/countries";
-import { site } from "@/config/site";
-import { perMonthCents, savingPercent, type Product } from "@/lib/catalog";
-import { addToCart, clearCart, MAX_QTY, setLineQty, useCart, usePrefs } from "@/lib/client/store";
-import { formatEstimate } from "@/lib/money";
+import { perMonthCents, savingPercent, type Product } from "@/lib/catalog/logic";
+import { addToCart, clearCart, maxQtyFor, setLineQty, useCart, usePrefs } from "@/lib/client/store";
+import { formatEstimate, formatUsd } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
+import type { Channel } from "@/lib/contact";
+import { checkCouponAction, placeOrderAction, type CouponCheck } from "@/lib/store-actions";
 import { ChannelButtons, Field } from "./channels";
+import { RestockForm } from "./request-form";
 import { AvailabilityBadge, CurrencyNote, Price, useAvailableHere } from "./prefs";
+import { useSettings } from "./settings-provider";
 import { Icon, ProductArt } from "./ui";
 
 export function CartButton() {
@@ -29,9 +33,24 @@ export function PlanPicker({ product }: { product: Product }) {
   const router = useRouter();
   const [planId, setPlanId] = useState(product.plans.find((p) => p.inStock)?.id ?? product.plans[0].id);
   const [added, setAdded] = useState(false);
+  const [toast, setToast] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const actionsVisible = useInView(actionsRef);
   const plan = product.plans.find((p) => p.id === planId)!;
   const here = useAvailableHere(product.availability);
   const blocked = !plan.inStock || here === false;
+  const max = maxQtyFor(plan);
+
+  function add() {
+    addToCart(product.slug, plan.id, 1, max);
+    setAdded(true);
+    setToast(true);
+    window.setTimeout(() => setAdded(false), 2500);
+  }
+  function buyNow() {
+    addToCart(product.slug, plan.id, 1, max);
+    router.push("/cart");
+  }
 
   return (
     <div>
@@ -47,9 +66,10 @@ export function PlanPicker({ product }: { product: Product }) {
                 key={p.id}
                 className={`relative flex cursor-pointer flex-col rounded-2xl border p-4 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-lime ${
                   active ? "border-lime bg-lime/[0.07]" : "border-edge bg-panel-2 hover:border-edge-2"
-                } ${p.inStock ? "" : "cursor-not-allowed opacity-50"}`}
+                } ${p.inStock ? "" : active ? "" : "opacity-60"}`}
               >
-                <input type="radio" name="plan" value={p.id} checked={active} disabled={!p.inStock} onChange={() => setPlanId(p.id)} className="sr-only" />
+                {/* Out-of-stock plans stay selectable so shoppers can ask to be told when they're back. */}
+                <input type="radio" name="plan" value={p.id} checked={active} onChange={() => setPlanId(p.id)} className="sr-only" />
                 {saving && <span className="absolute -top-2.5 right-3 rounded-full bg-coral px-2 py-0.5 text-[11px] font-bold text-night">Save {saving}%</span>}
                 <span className="text-sm font-bold">{p.label}</span>
                 <Price cents={p.priceCents} className="mt-1 font-mono text-lg font-semibold" />
@@ -86,35 +106,115 @@ export function PlanPicker({ product }: { product: Product }) {
         <AvailabilityBadge availability={product.availability} compact />
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          disabled={blocked}
-          onClick={() => {
-            addToCart(product.slug, plan.id);
-            setAdded(true);
-            window.setTimeout(() => setAdded(false), 2500);
-          }}
-          className="btn btn-ghost h-12"
-        >
-          <Icon name={added ? "check" : "cart"} className="size-4" />
-          {added ? "Added" : "Add to cart"}
-        </button>
-        <button
-          type="button"
-          disabled={blocked}
-          onClick={() => {
-            addToCart(product.slug, plan.id);
-            router.push("/cart");
-          }}
-          className="btn btn-primary h-12"
-        >
-          Buy now
-          <Icon name="arrow" className="size-4" />
+      {plan.inStock ? (
+        <div ref={actionsRef} className="mt-5 grid grid-cols-2 gap-2.5">
+          <button type="button" disabled={blocked} onClick={add} className="btn btn-ghost h-12">
+            <Icon name={added ? "check" : "cart"} className="size-4" />
+            {added ? "Added" : "Add to cart"}
+          </button>
+          <button type="button" disabled={blocked} onClick={buyNow} className="btn btn-primary h-12">
+            Buy now
+            <Icon name="arrow" className="size-4" />
+          </button>
+        </div>
+      ) : (
+        <div ref={actionsRef} className="mt-5">
+          <RestockForm key={plan.id} slug={product.slug} title={`${product.title} — ${plan.label}`} />
+        </div>
+      )}
+      {here === false && <p className="mt-3 text-sm text-bad">This service doesn&apos;t work in your selected country, so it can&apos;t be ordered for it.</p>}
+
+      {/* Sticky buy bar on phones, shown once the main buttons scroll out of view. */}
+      <MobileBuyBar visible={!actionsVisible && !toast} title={product.title} planLabel={plan.label} cents={plan.priceCents} disabled={blocked} onBuy={buyNow} />
+
+      {toast && <AddedPanel product={product} planLabel={plan.label} cents={plan.priceCents} onClose={() => setToast(false)} />}
+    </div>
+  );
+}
+
+/** True while the element is on screen. Starts true so server and first client render match. */
+function useInView(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { rootMargin: "0px 0px -40px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return inView;
+}
+
+function MobileBuyBar({ visible, title, planLabel, cents, disabled, onBuy }: { visible: boolean; title: string; planLabel: string; cents: number; disabled: boolean; onBuy: () => void }) {
+  // Lets the floating chat button move up while the bar is showing.
+  useEffect(() => {
+    if (visible) document.body.dataset.buybar = "on";
+    else delete document.body.dataset.buybar;
+    return () => {
+      delete document.body.dataset.buybar;
+    };
+  }, [visible]);
+
+  return (
+    <div
+      aria-hidden={!visible}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-night/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-transform duration-200 lg:hidden ${visible ? "translate-y-0" : "pointer-events-none translate-y-full"}`}
+    >
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs text-fg-3">
+            {title} · {planLabel}
+          </p>
+          <Price cents={cents} className="font-display text-lg font-bold" />
+        </div>
+        <button type="button" tabIndex={visible ? 0 : -1} disabled={disabled} onClick={onBuy} className="btn btn-primary h-11 px-6">
+          Buy now <Icon name="arrow" className="size-4" />
         </button>
       </div>
-      {here === false && <p className="mt-3 text-sm text-bad">This service doesn&apos;t work in your selected country, so it can&apos;t be ordered for it.</p>}
     </div>
+  );
+}
+
+/** Confirms an add-to-cart and offers the two obvious next steps. */
+function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; planLabel: string; cents: number; onClose: () => void }) {
+  const count = useCart().reduce((n, l) => n + l.qty, 0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // Rendered into <body>: the sticky plan column is its own stacking context, which would
+  // otherwise let the floating chat button sit on top of this panel.
+  return createPortal(
+    <div role="status" aria-live="polite" className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-96">
+      <div className="card animate-[rise_.2s_ease-out] border-edge-2 bg-panel-2 p-4 shadow-2xl shadow-black/60">
+        <div className="flex items-start gap-3">
+          <ProductArt product={product} size="mini" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-good">
+              <Icon name="check" className="size-4" /> Added to cart
+            </p>
+            <p className="truncate text-sm">
+              {product.title} · {planLabel}
+            </p>
+            <Price cents={cents} className="font-mono text-sm text-fg-2" />
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1 text-fg-3 hover:text-fg">
+            <Icon name="x" className="size-4" />
+          </button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onClose} className="btn btn-ghost h-10">
+            Keep shopping
+          </button>
+          <Link href="/cart" className="btn btn-primary h-10">
+            Checkout ({count})
+          </Link>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -123,8 +223,13 @@ export function PlanPicker({ product }: { product: Product }) {
 export function CartView({ products }: { products: Product[] }) {
   const cart = useCart();
   const prefs = usePrefs();
+  const settings = useSettings();
   const formRef = useRef<HTMLFormElement>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ orderId: string; totalCents: number } | null>(null);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<CouponCheck | null>(null);
+  const [checking, setChecking] = useState(false);
 
   const lines: (ResolvedLine & { full: Product })[] = cart.flatMap((l) => {
     const product = products.find((p) => p.slug === l.slug);
@@ -141,20 +246,24 @@ export function CartView({ products }: { products: Product[] }) {
           <Icon name="check" className="size-7" />
         </span>
         <h2 className="mt-5 text-2xl font-semibold">Order request sent</h2>
-        <p className="mt-3 text-fg-2">Our team will confirm availability and send you a secure payment link. Delivery starts as soon as payment is confirmed.</p>
+        <p className="mt-3 text-fg-2">Your order number is</p>
+        <p className="mt-1 font-mono text-3xl font-bold tracking-wider text-lime">{sent.orderId}</p>
+        <p className="mt-3 text-sm text-fg-2">
+          Total {formatUsd(sent.totalCents)}. Our team will confirm availability and send you a secure payment link. Keep the number — you can check progress any time on the tracking page.
+        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button type="button" className="btn btn-ghost" onClick={() => setSent(false)}>
-            Back to cart
-          </button>
+          <Link href={`/track-order?order=${encodeURIComponent(sent.orderId)}`} className="btn btn-ghost">
+            Track this order
+          </Link>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
               clearCart();
-              setSent(false);
+              setSent(null);
             }}
           >
-            Clear cart
+            Done — clear cart
           </button>
         </div>
       </div>
@@ -176,14 +285,40 @@ export function CartView({ products }: { products: Product[] }) {
     );
   }
 
-  function build(): string | null {
+  const appliedCoupon = coupon?.ok ? coupon : null;
+  const shownTotal = appliedCoupon ? appliedCoupon.totalCents : total;
+  const cartInput = lines.map((l) => ({ slug: l.product.slug, planId: l.plan.id, qty: l.qty }));
+
+  async function applyCode() {
+    if (!couponInput.trim()) return;
+    setChecking(true);
+    try {
+      setCoupon(await checkCouponAction(couponInput, cartInput));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function build(channel: Channel): Promise<string | null> {
     const data = new FormData(formRef.current!);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    return buildOrderMessage(
-      lines,
-      { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined },
-      prefs.currency !== "USD" ? formatEstimate(total, prefs.currency) : undefined,
-    );
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined };
+    setOrderError(null);
+    // The order is saved and re-priced on the server first; the message carries its number.
+    const result = await placeOrderAction({ lines: cartInput, channel, coupon: appliedCoupon?.code, customer }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+    if (!result.ok) {
+      setOrderError(result.error);
+      return null;
+    }
+    setSent({ orderId: result.orderId, totalCents: result.totalCents });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    const rate = settings.rates[prefs.currency];
+    return buildOrderMessage(lines, customer, prefs.currency !== "USD" ? formatEstimate(result.totalCents, prefs.currency, undefined, rate) : undefined, {
+      id: result.orderId,
+      discountCents: result.discountCents,
+      totalCents: result.totalCents,
+      coupon: result.coupon,
+    });
   }
 
   return (
@@ -203,17 +338,29 @@ export function CartView({ products }: { products: Product[] }) {
                 <Price cents={l.plan.priceCents * l.qty} className="font-mono font-semibold" />
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center rounded-full border border-edge-2" role="group" aria-label={`Quantity for ${l.product.title}`}>
-                  <button type="button" aria-label="Decrease quantity" className="grid size-9 place-items-center text-fg-2 hover:text-fg" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty - 1)}>
-                    −
-                  </button>
-                  <span className="w-8 text-center font-mono text-sm" aria-live="polite">
-                    {l.qty}
+                {maxQtyFor(l.plan) > 1 ? (
+                  <div className="flex items-center rounded-full border border-edge-2" role="group" aria-label={`Quantity for ${l.product.title}`}>
+                    <button type="button" aria-label="Decrease quantity" className="grid size-9 place-items-center text-fg-2 hover:text-fg" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty - 1)}>
+                      −
+                    </button>
+                    <span className="w-8 text-center font-mono text-sm" aria-live="polite">
+                      {l.qty}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      disabled={l.qty >= maxQtyFor(l.plan)}
+                      className="grid size-9 place-items-center text-fg-2 hover:text-fg disabled:opacity-30"
+                      onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty + 1, maxQtyFor(l.plan))}
+                    >
+                      +
+                    </button>
+                  </div>
+                ) : (
+                  <span className="chip">
+                    <Icon name="key" className="size-3.5 text-lime" /> For your own account
                   </span>
-                  <button type="button" aria-label="Increase quantity" disabled={l.qty >= MAX_QTY} className="grid size-9 place-items-center text-fg-2 hover:text-fg disabled:opacity-30" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty + 1)}>
-                    +
-                  </button>
-                </div>
+                )}
                 <div className="flex items-center gap-4">
                   <AvailabilityBadge availability={l.full.availability} compact />
                   <button type="button" className="text-sm text-fg-3 hover:text-bad" onClick={() => setLineQty(l.product.slug, l.plan.id, 0)}>
@@ -232,9 +379,44 @@ export function CartView({ products }: { products: Product[] }) {
           <h2 className="text-lg font-semibold">Order summary</h2>
           <div className="flex items-end justify-between border-b border-edge pb-4">
             <span className="text-fg-2">Total</span>
-            <Price cents={total} className="font-display text-3xl font-bold" />
+            <span className="text-right">
+              {appliedCoupon && <Price cents={total} className="block font-mono text-sm text-fg-3 line-through" />}
+              <Price cents={shownTotal} className="font-display text-3xl font-bold" />
+            </span>
           </div>
-          <CurrencyNote cents={total} />
+          <CurrencyNote cents={shownTotal} />
+          <div>
+            <label htmlFor="f-coupon" className="text-sm font-semibold">
+              Discount code
+            </label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="f-coupon"
+                value={couponInput}
+                onChange={(e) => {
+                  setCouponInput(e.target.value.toUpperCase());
+                  if (coupon) setCoupon(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    applyCode();
+                  }
+                }}
+                autoComplete="off"
+                placeholder="Optional"
+                className="field font-mono uppercase"
+              />
+              <button type="button" onClick={applyCode} disabled={checking || !couponInput.trim()} className="btn btn-ghost h-11 shrink-0 px-4">
+                {checking ? "…" : "Apply"}
+              </button>
+            </div>
+            {coupon && (
+              <p role="status" className={`mt-2 text-sm ${coupon.ok ? "text-good" : "text-bad"}`}>
+                {coupon.ok ? `${coupon.code} applied — you save ${formatUsd(coupon.discountCents)}.` : coupon.error}
+              </p>
+            )}
+          </div>
           <Field label="Your name" name="name" required autoComplete="name" />
           <Field label="Email for delivery" name="email" type="email" required autoComplete="email" />
           <Field label="WhatsApp / phone (optional)" name="phone" type="tel" autoComplete="tel" />
@@ -247,7 +429,12 @@ export function CartView({ products }: { products: Product[] }) {
           {unavailable ? (
             <p className="rounded-xl bg-bad/10 p-3 text-sm text-bad">Remove out-of-stock items to place your order.</p>
           ) : (
-            <ChannelButtons formRef={formRef} build={build} subject={`New order — ${site.name}`} onSent={() => setSent(true)} />
+            <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
+          )}
+          {orderError && (
+            <p role="alert" className="rounded-xl bg-bad/10 p-3 text-sm text-bad">
+              {orderError}
+            </p>
           )}
           <p className="flex gap-2 text-xs leading-relaxed text-fg-3">
             <Icon name="lock" className="size-4 shrink-0" />
