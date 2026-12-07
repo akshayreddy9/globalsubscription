@@ -10,6 +10,7 @@ import { addToCart, clearCart, maxQtyFor, setLineQty, useCart, usePrefs } from "
 import { formatEstimate, formatUsd } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
 import type { Channel } from "@/lib/contact";
+import { accountSummaryAction, type AccountSummary } from "@/lib/account/actions";
 import { checkCouponAction, placeOrderAction, type CouponCheck } from "@/lib/store-actions";
 import { ChannelButtons, Field } from "./channels";
 import { RestockForm } from "./request-form";
@@ -225,7 +226,25 @@ export function CartView({ products }: { products: Product[] }) {
   const prefs = usePrefs();
   const settings = useSettings();
   const formRef = useRef<HTMLFormElement>(null);
-  const [sent, setSent] = useState<{ orderId: string; totalCents: number } | null>(null);
+  const [sent, setSent] = useState<{ orderId: string; totalCents: number; paid?: boolean; balanceCents?: number } | null>(null);
+  const [account, setAccount] = useState<AccountSummary | null>(null);
+  const [paying, setPaying] = useState(false);
+
+  // Signed-in customers can pay from their balance; everyone else checks out as a guest.
+  useEffect(() => {
+    let live = true;
+    accountSummaryAction()
+      .then((a) => {
+        if (!live) return;
+        setAccount(a);
+        const email = formRef.current?.elements.namedItem("email");
+        if (a.signedIn && email instanceof HTMLInputElement && !email.value) email.value = a.email;
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<CouponCheck | null>(null);
@@ -245,11 +264,13 @@ export function CartView({ products }: { products: Product[] }) {
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-lime text-lime-ink">
           <Icon name="check" className="size-7" />
         </span>
-        <h2 className="mt-5 text-2xl font-semibold">Order request sent</h2>
+        <h2 className="mt-5 text-2xl font-semibold">{sent.paid ? "Paid from your balance" : "Order request sent"}</h2>
         <p className="mt-3 text-fg-2">Your order number is</p>
         <p className="mt-1 font-mono text-3xl font-bold tracking-wider text-lime">{sent.orderId}</p>
         <p className="mt-3 text-sm text-fg-2">
-          Total {formatUsd(sent.totalCents)}. Our team will confirm availability and send you a secure payment link. Keep the number — you can check progress any time on the tracking page.
+          {sent.paid
+            ? `${formatUsd(sent.totalCents)} was taken from your balance (${formatUsd(sent.balanceCents ?? 0)} left). Our team is activating it now — you can follow it on the tracking page or in your account.`
+            : `Total ${formatUsd(sent.totalCents)}. Our team will confirm availability and send you a secure payment link. Keep the number — you can check progress any time on the tracking page.`}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href={`/track-order?order=${encodeURIComponent(sent.orderId)}`} className="btn btn-ghost">
@@ -296,6 +317,28 @@ export function CartView({ products }: { products: Product[] }) {
       setCoupon(await checkCouponAction(couponInput, cartInput));
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function payFromBalance() {
+    const form = formRef.current;
+    if (!form || !form.reportValidity()) return;
+    const data = new FormData(form);
+    const get = (k: string) => String(data.get(k) ?? "").trim();
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined };
+    setOrderError(null);
+    setPaying(true);
+    try {
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, payWithBalance: true }).catch(() => ({
+        ok: false as const,
+        error: "We couldn't reach the store. Check your connection and try again.",
+      }));
+      if (!result.ok) return setOrderError(result.error);
+      setSent({ orderId: result.orderId, totalCents: result.totalCents, paid: true, balanceCents: result.balanceCents });
+      clearCart();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setPaying(false);
     }
   }
 
@@ -429,7 +472,10 @@ export function CartView({ products }: { products: Product[] }) {
           {unavailable ? (
             <p className="rounded-xl bg-bad/10 p-3 text-sm text-bad">Remove out-of-stock items to place your order.</p>
           ) : (
-            <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
+            <>
+              <BalanceOption account={account} totalCents={shownTotal} paying={paying} onPay={payFromBalance} />
+              <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
+            </>
           )}
           {orderError && (
             <p role="alert" className="rounded-xl bg-bad/10 p-3 text-sm text-bad">
@@ -442,6 +488,47 @@ export function CartView({ products }: { products: Product[] }) {
           </p>
         </form>
       </aside>
+    </div>
+  );
+}
+
+/** "Pay from balance" for signed-in customers; a quiet sign-in link for everyone else. */
+function BalanceOption({ account, totalCents, paying, onPay }: { account: AccountSummary | null; totalCents: number; paying: boolean; onPay: () => void }) {
+  if (!account) return null;
+  if (!account.signedIn) {
+    return (
+      <p className="text-xs text-fg-3">
+        Have an account balance?{" "}
+        <Link href="/account" className="font-semibold text-lime hover:underline">
+          Sign in
+        </Link>{" "}
+        to pay with it. Not required to order.
+      </p>
+    );
+  }
+  const enough = account.hasBalance && account.balanceActive && account.balanceCents >= totalCents;
+  return (
+    <div className="grid gap-2 rounded-2xl border border-edge p-4">
+      <p className="flex items-center justify-between gap-3 text-sm">
+        <span className="text-fg-2">Your balance</span>
+        <span className="font-mono font-semibold">{formatUsd(account.balanceCents)}</span>
+      </p>
+      {enough ? (
+        <>
+          <button type="button" disabled={paying} onClick={onPay} className="btn btn-primary w-full">
+            {paying ? "Paying…" : `Pay ${formatUsd(totalCents)} from balance`}
+          </button>
+          <p className="text-xs text-fg-3">Paid instantly — no payment link needed. Or send the order request below.</p>
+        </>
+      ) : (
+        <p className="text-xs text-fg-3">
+          {account.hasBalance && !account.balanceActive ? "Your balance is paused — please message us. " : "Not enough balance for this order. "}
+          <Link href="/account" className="font-semibold text-lime hover:underline">
+            Add balance
+          </Link>{" "}
+          or send the order request below.
+        </p>
+      )}
     </div>
   );
 }

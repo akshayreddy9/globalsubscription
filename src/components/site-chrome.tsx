@@ -41,6 +41,9 @@ export async function SiteHeader() {
             <Link href={paths.contact()} className="hover:text-fg">
               Contact
             </Link>
+            <Link href={paths.account()} className="hover:text-fg">
+              Account
+            </Link>
           </nav>
         </div>
       </div>
@@ -80,6 +83,11 @@ export async function SiteHeader() {
             <li className="shrink-0 sm:hidden">
               <Link href={paths.track()} className="block rounded-full px-3.5 py-1.5 font-medium text-fg-2">
                 Track order
+              </Link>
+            </li>
+            <li className="shrink-0 sm:hidden">
+              <Link href={paths.account()} className="block rounded-full px-3.5 py-1.5 font-medium text-fg-2">
+                Account
               </Link>
             </li>
           </ul>
@@ -133,6 +141,7 @@ export async function SiteFooter() {
           <Link href={paths.request()}>Request a subscription</Link>
         </FooterCol>
         <FooterCol title="Support">
+          <Link href={paths.account()}>My account</Link>
           <Link href={paths.track()}>Track your order</Link>
           <Link href={paths.help()}>Help centre</Link>
           <Link href={`${paths.help()}#safe`}>Is this safe?</Link>

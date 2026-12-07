@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, PageTitle } from "@/components/admin/kit";
 import { BalanceForm, ResellerEditor, RotateKey } from "@/components/admin/reseller-manager";
-import { readLedger, readReseller, recentApiOrders } from "@/lib/db/resellers";
+import { ownerEmail, readLedger, readReseller, recentApiOrders } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo } from "@/lib/orders/pricing";
 import { absoluteUrl } from "@/lib/seo";
@@ -19,7 +19,7 @@ export default async function ResellerPage({ params }: PageProps<"/admin/reselle
   const id = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN;
   const reseller = Number.isFinite(id) ? await readReseller(id) : undefined;
   if (!reseller) notFound();
-  const [ledger, orders] = await Promise.all([readLedger(reseller.id), recentApiOrders(reseller.id)]);
+  const [ledger, orders, owner] = await Promise.all([readLedger(reseller.id), recentApiOrders(reseller.id), ownerEmail(reseller.id)]);
   const endpoint = absoluteUrl("/api/v2");
 
   return (
@@ -31,7 +31,7 @@ export default async function ResellerPage({ params }: PageProps<"/admin/reselle
       </p>
       <PageTitle
         title={reseller.name}
-        description={`Reseller since ${new Date(reseller.createdAt).toLocaleDateString("en-GB", { dateStyle: "medium" })} · ${reseller.orders} API orders · ${reseller.discountPct}% off your prices`}
+        description={`Since ${new Date(reseller.createdAt).toLocaleDateString("en-GB", { dateStyle: "medium" })} · ${reseller.orders} API orders · ${reseller.discountPct}% off your prices (API orders)${owner ? ` · customer account: ${owner}` : ""}`}
         actions={reseller.active ? <Badge tone="good">API access on</Badge> : <Badge tone="bad">API access paused</Badge>}
       />
 

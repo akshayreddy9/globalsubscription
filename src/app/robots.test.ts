@@ -10,7 +10,7 @@ function blocked(path: string): boolean {
 
 describe("robots.txt", () => {
   it("keeps private pages out of search", () => {
-    for (const p of ["/admin", "/admin/orders", "/cart", "/track-order", "/review", "/review?t=abc", "/api/x"]) expect(blocked(p), p).toBe(true);
+    for (const p of ["/admin", "/admin/orders", "/cart", "/account", "/track-order", "/review", "/review?t=abc", "/api/x"]) expect(blocked(p), p).toBe(true);
   });
   it("leaves public pages crawlable, including /reviews", () => {
     for (const p of ["/", "/shop", "/reviews", "/product/youtube-premium", "/help"]) expect(blocked(p), p).toBe(false);

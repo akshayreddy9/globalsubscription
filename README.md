@@ -65,11 +65,21 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 **Data:** stored in SQLite at `data/store.db` (created and filled with the sample catalog on first run; git-ignored). In production set `DATABASE_URL` / `DATABASE_AUTH_TOKEN` to a hosted libSQL database such as Turso so data survives redeploys. The files `src/config/*.ts`, `src/lib/catalog/seed.ts` and `src/lib/content.ts` are now only first-run defaults.
 
+## Customer accounts and balance
+
+Accounts are **optional** — anyone can still order and get delivery as a guest. At **`/account`** (linked in the header and footer) a customer signs in with a 6-digit code sent to their email (no passwords; codes work once for 10 minutes, five guesses at most, rate-limited). Signed in, they see:
+
+- **My orders** — every website order placed with their email or paid from their balance, with tracking links.
+- **Balance** — "Add balance" opens WhatsApp / Telegram / email with a pre-filled message; you add the money in **Admin → Resellers** once they've paid. At checkout, signed-in customers with enough balance get **"Pay from balance"**: the order is saved as *Paid — delivering* and the amount is taken from the balance at once. Cancelling or refunding it returns the money (once).
+- **Reseller API** — "Get my API key" creates their key instantly (shown once). API orders use the same balance.
+
+An account and a reseller created by you in the admin are linked automatically when the emails match. To turn sign-in on in production, set the SMTP variables from `.env.example` (a Gmail app password works) and redeploy.
+
 ## Reseller API
 
 Other stores and reseller panels can import your services and send their orders to you automatically.
 
-1. In **Admin → Resellers**, create a reseller. You get an API key (shown once — only a SHA-256 fingerprint is stored) and your API URL, `https://<your-domain>/api/v2`. Send both to the reseller.
+1. Resellers can get a key themselves at `/account`, or you create one in **Admin → Resellers**. You get an API key (shown once — only a SHA-256 fingerprint is stored) and your API URL, `https://<your-domain>/api/v2`. Send both to the reseller.
 2. When they pay you, add the amount to their balance. API orders are paid from that balance at your price minus their discount.
 3. They add you as a provider in their panel. The API uses the standard reseller-panel format: `POST` with `key` and `action` = `services` | `add` | `status` | `balance`.
 4. Their orders appear in **Orders** as *Paid — delivering*, with a "Reseller API order" box showing who to activate. Write the activation details in **Delivery details** and mark it delivered — their panel then sees `Completed` plus the details. Cancelling or refunding an API order returns the charge to their balance (once).
@@ -88,7 +98,7 @@ Public docs for resellers are at `/resellers` (linked in the footer). Keys are r
 
 ## Tests
 
-`npm test` runs 59 tests covering:
+`npm test` runs 67 tests covering:
 - catalog integrity: unique IDs, prices that rise with duration, no password requests in copy
 - savings maths
 - availability rules
@@ -100,6 +110,7 @@ Public docs for resellers are at `/resellers` (linked in the footer). Keys are r
 - order pricing, coupons, order numbers, the review-link lifecycle and rate limits
 - instant-search matching
 - robots.txt rules
+- customer sign-in codes, sessions, balance payments for website orders and refund-once
 - the reseller API: pricing, key format, services, orders paid from the balance, status per reseller, delivery details and refund-once
 
 The whole flow was also checked end to end in a real browser on a production build: product → cart → coupon → saved order → tracking → admin marks it delivered → customer review → admin publishes it → rating on the product page; plus every admin page, stock changes regenerating store pages, and phone-width layouts.
