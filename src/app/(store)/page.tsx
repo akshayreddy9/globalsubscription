@@ -55,12 +55,12 @@ export default async function HomePage() {
         <div aria-hidden className="absolute -top-48 -left-32 -z-10 size-[38rem] rounded-full bg-lime/15 blur-[120px]" />
         <div aria-hidden className="absolute top-20 -right-40 -z-10 size-[34rem] rounded-full bg-[#7c5cff]/20 blur-[120px]" />
         <div aria-hidden className="absolute inset-0 -z-10 [background-image:linear-gradient(var(--color-edge)_1px,transparent_1px),linear-gradient(90deg,var(--color-edge)_1px,transparent_1px)] [background-size:56px_56px] opacity-30 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
-        <div className="container-x grid items-center gap-14 pt-14 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
-          <div>
+        <div className="container-x grid grid-cols-[minmax(0,1fr)] items-center gap-14 pt-14 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
+          <div className="min-w-0">
             <p className="chip mb-7 border-lime/30 bg-lime/10 text-lime">
               <Icon name="globe" className="size-3.5" /> {home.heroEyebrow}
             </p>
-            <h1 className="text-[2.6rem] leading-[1.02] font-bold sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="text-[clamp(1.85rem,9.4vw,2.6rem)] leading-[1.02] font-bold [overflow-wrap:anywhere] sm:text-6xl lg:text-[4.25rem]">
               <HeroTitle text={home.heroTitle} />
               {home.heroHighlight && (
                 <>
@@ -154,7 +154,7 @@ export default async function HomePage() {
                   <div>
                     <h3 className="text-lg font-semibold">{c.name}</h3>
                     <p className="mt-1 text-sm text-fg-2">{c.blurb}</p>
-                    <p className="mt-4 truncate text-xs text-fg-3">{items.map((p) => p.brand).join(" · ")}</p>
+                    <p className="mt-4 truncate text-xs text-fg-3">{[...new Set(items.map((p) => p.brand))].join(" · ")}</p>
                   </div>
                 </Link>
               </li>
@@ -394,7 +394,7 @@ function HeroTitle({ text }: { text: string }) {
  */
 function HeroPicks({ products }: { products: Product[] }) {
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-lime/10 via-transparent to-[#7c5cff]/15 blur-2xl" />
       <div className="flex items-center justify-between pb-3">
         <p className="eyebrow">Popular now</p>

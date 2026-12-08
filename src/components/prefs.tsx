@@ -198,8 +198,8 @@ export function CountryChecker({ products }: { products: { slug: string; title: 
         ))}
       </select>
       <p className="mt-6 font-display text-4xl font-bold text-lime" aria-live="polite">
-        {available.length}
-        <span className="ml-2 font-sans text-base font-semibold text-fg-2">
+        {available.length}{" "}
+        <span className="ml-1 font-sans text-base font-semibold text-fg-2">
           of {products.length} services {country ? `work in ${countryName(country)}` : "available"}
         </span>
       </p>

@@ -33,7 +33,8 @@ export function Icon({ name, className = "size-5" }: { name: IconName; className
   );
 }
 
-export function Logo({ name }: { name: string }) {
+/** `compact`: icon only on very narrow screens (the header), so the wordmark is never cut off. */
+export function Logo({ name, compact = false }: { name: string; compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <svg aria-hidden viewBox="0 0 32 32" className="size-8">
@@ -41,7 +42,7 @@ export function Logo({ name }: { name: string }) {
         <circle cx="12.5" cy="16" r="5" fill="none" strokeWidth="2.8" className="stroke-lime-ink" />
         <path d="M17.5 16H25m-3 0v3.5" fill="none" strokeWidth="2.8" strokeLinecap="round" className="stroke-lime-ink" />
       </svg>
-      <span className="font-display text-lg font-semibold tracking-tight">{name}</span>
+      <span className={`font-display text-lg font-semibold tracking-tight whitespace-nowrap ${compact ? "max-[359px]:hidden" : ""}`}>{name}</span>
     </span>
   );
 }

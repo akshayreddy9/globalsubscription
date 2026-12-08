@@ -1,7 +1,10 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
+import { sendOrderConfirmation } from "@/lib/account/email";
+import { absoluteUrl } from "@/lib/seo";
 import { readProducts, readSettings } from "@/lib/db/repo";
 import { allow, insertOrder, insertRequest, readCoupon, readOrder, readOrderByReviewToken, upsertReview } from "@/lib/db/ops";
 import { currentCustomer } from "@/lib/account/session";
@@ -18,6 +21,21 @@ import { TAGS } from "@/lib/tags";
 const HOUR = 3600_000;
 
 const linesSchema = z.array(z.object({ slug: z.string().max(80), planId: z.string().max(60), qty: z.number().int().min(1).max(99) })).min(1).max(20);
+
+/** Emails the customer their order number once the response has gone out (no-op until SMTP is set up). */
+function confirmByEmail(storeName: string, orderId: string, to: string, lines: PricedLine[], totalCents: number, paidFromBalance: boolean) {
+  after(() =>
+    sendOrderConfirmation({
+      storeName,
+      orderId,
+      to,
+      lines: lines.map((l) => ({ title: l.title, planLabel: l.planLabel, qty: l.qty, totalCents: l.totalCents })),
+      totalCents,
+      paidFromBalance,
+      trackUrl: absoluteUrl(`/track-order?order=${encodeURIComponent(orderId)}`),
+    }).catch(() => false),
+  );
+}
 
 async function pricedProducts() {
   return (await readProducts()).map((r) => r.product);
@@ -100,6 +118,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
       });
       if (paid.ok) {
         updateTag(TAGS.orders);
+        confirmByEmail(settings.name, id, customer.email, priced.lines, priced.totalCents, true);
         return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon, paidFromBalance: true, balanceCents: paid.balanceCents };
       }
       if (paid.reason === "funds") return { ok: false, error: "Your balance doesn't cover this order. Add balance or send the order without it." };
@@ -124,7 +143,10 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
       coupon: priced.coupon,
       note: customer.note || null,
     });
-    if (saved.ok) return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon };
+    if (saved.ok) {
+      confirmByEmail(settings.name, id, customer.email, priced.lines, priced.totalCents, false);
+      return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon };
+    }
     if (saved.reason === "coupon_used_up") return { ok: false, error: "That code has just been fully used. Remove it to continue." };
   }
   return { ok: false, error: "We couldn't save your order. Please try again." };

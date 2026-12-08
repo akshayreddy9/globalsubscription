@@ -15,6 +15,47 @@ export function signInAvailable(): boolean {
   return emailConfigured() || process.env.NODE_ENV !== "production";
 }
 
+function transport() {
+  const port = Number(process.env.SMTP_PORT || 465);
+  return nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+}
+
+const fromAddress = (storeName: string) => process.env.EMAIL_FROM || `${storeName} <${process.env.SMTP_USER}>`;
+
+const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export type OrderEmail = {
+  storeName: string;
+  orderId: string;
+  to: string;
+  lines: { title: string; planLabel: string; qty: number; totalCents: number }[];
+  totalCents: number;
+  paidFromBalance: boolean;
+  trackUrl: string;
+};
+
+/** Order confirmation for the customer. Skipped (returns false) until SMTP is set up. */
+export async function sendOrderConfirmation(o: OrderEmail): Promise<boolean> {
+  if (!emailConfigured()) return false;
+  const items = o.lines.map((l) => `${l.title} — ${l.planLabel}${l.qty > 1 ? ` × ${l.qty}` : ""}: ${usd(l.totalCents)}`);
+  const next = o.paidFromBalance
+    ? "It was paid from your account balance. We're activating it now."
+    : "Our team will confirm availability and send you a secure payment link. Delivery starts as soon as payment is confirmed.";
+  try {
+    await transport().sendMail({
+      from: fromAddress(o.storeName),
+      to: o.to,
+      subject: `Order ${o.orderId} received — ${o.storeName}`,
+      text: [`Thanks for your order!`, ``, `Order number: ${o.orderId}`, ``, ...items, `Total: ${usd(o.totalCents)}`, ``, next, ``, `Track it any time: ${o.trackUrl}`, ``, `We will never ask for your account passwords.`].join("\n"),
+      html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#111;line-height:1.5"><p>Thanks for your order!</p><p>Order number: <strong style="font-family:monospace;font-size:18px">${escapeHtml(o.orderId)}</strong></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul><p><strong>Total: ${usd(o.totalCents)}</strong></p><p>${escapeHtml(next)}</p><p><a href="${escapeHtml(o.trackUrl)}">Track your order</a></p><p style="color:#555">We will never ask for your account passwords.</p></div>`,
+    });
+    return true;
+  } catch (err) {
+    console.error("[orders] Could not send confirmation email:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
 export async function sendLoginCode(to: string, code: string, storeName: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!emailConfigured()) {
     if (process.env.NODE_ENV !== "production") {
@@ -23,17 +64,9 @@ export async function sendLoginCode(to: string, code: string, storeName: string)
     }
     return { ok: false, error: "Account sign-in isn't switched on yet. You can still order without an account." };
   }
-  const port = Number(process.env.SMTP_PORT || 465);
-  const transport = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
-  const from = process.env.EMAIL_FROM || `${storeName} <${process.env.SMTP_USER}>`;
   try {
-    await transport.sendMail({
-      from,
+    await transport().sendMail({
+      from: fromAddress(storeName),
       to,
       subject: `${code} is your ${storeName} sign-in code`,
       text: `Your ${storeName} sign-in code is ${code}\n\nIt works once, for 10 minutes. If you didn't ask for it, you can ignore this email.\n\nWe will never ask for your password.`,

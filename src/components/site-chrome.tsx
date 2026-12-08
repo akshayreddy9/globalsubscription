@@ -50,7 +50,7 @@ export async function SiteHeader() {
       <header className="sticky top-0 z-40 border-b border-edge bg-night/85 backdrop-blur-xl">
         <div className="container-x flex h-16 items-center gap-2 sm:gap-6">
           <Link href={paths.home()} className="min-w-0 shrink" aria-label={`${settings.name} home`}>
-            <Logo name={settings.name} />
+            <Logo name={settings.name} compact />
           </Link>
           <div className="hidden flex-1 md:block">
             <div className="max-w-xl">
