@@ -33,6 +33,8 @@ export async function StoreChrome({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter />
+      {/* Room below the footer on phones so the floating chat button never covers the last lines. */}
+      <div aria-hidden className="h-20 sm:hidden" />
       {/* ChatFab reads the URL (usePathname), so it must sit in Suspense or pages fail to regenerate. */}
       <Suspense fallback={null}>
         <ChatFab />

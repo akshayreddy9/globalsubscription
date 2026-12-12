@@ -55,12 +55,12 @@ export default async function HomePage() {
         <div aria-hidden className="absolute -top-48 -left-32 -z-10 size-[38rem] rounded-full bg-lime/15 blur-[120px]" />
         <div aria-hidden className="absolute top-20 -right-40 -z-10 size-[34rem] rounded-full bg-[#7c5cff]/20 blur-[120px]" />
         <div aria-hidden className="absolute inset-0 -z-10 [background-image:linear-gradient(var(--color-edge)_1px,transparent_1px),linear-gradient(90deg,var(--color-edge)_1px,transparent_1px)] [background-size:56px_56px] opacity-30 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
-        <div className="container-x grid items-center gap-14 pt-14 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
-          <div>
+        <div className="container-x grid grid-cols-[minmax(0,1fr)] items-center gap-14 pt-14 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
+          <div className="min-w-0">
             <p className="chip mb-7 border-lime/30 bg-lime/10 text-lime">
               <Icon name="globe" className="size-3.5" /> {home.heroEyebrow}
             </p>
-            <h1 className="text-[2.6rem] leading-[1.02] font-bold sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="text-[clamp(1.85rem,9.4vw,2.6rem)] leading-[1.02] font-bold [overflow-wrap:anywhere] sm:text-6xl lg:text-[4.25rem]">
               <HeroTitle text={home.heroTitle} />
               {home.heroHighlight && (
                 <>
@@ -154,7 +154,7 @@ export default async function HomePage() {
                   <div>
                     <h3 className="text-lg font-semibold">{c.name}</h3>
                     <p className="mt-1 text-sm text-fg-2">{c.blurb}</p>
-                    <p className="mt-4 truncate text-xs text-fg-3">{items.map((p) => p.brand).join(" · ")}</p>
+                    <p className="mt-4 truncate text-xs text-fg-3">{[...new Set(items.map((p) => p.brand))].join(" · ")}</p>
                   </div>
                 </Link>
               </li>
@@ -271,10 +271,10 @@ export default async function HomePage() {
         <div className="overflow-hidden rounded-[var(--radius-card)] border border-edge">
           <table className="w-full text-left text-sm">
             <thead className="bg-panel-2 text-xs tracking-wide text-fg-3 uppercase">
-              <tr>
-                <th scope="col" className="px-5 py-4 font-semibold"></th>
-                <th scope="col" className="px-5 py-4 font-semibold text-lime">{settings.name}</th>
-                <th scope="col" className="px-5 py-4 font-semibold">Typical reseller</th>
+              <tr className="max-sm:grid max-sm:grid-cols-2">
+                <th scope="col" className="px-5 py-4 font-semibold max-sm:hidden"></th>
+                <th scope="col" className="px-5 py-4 font-semibold text-lime max-sm:px-4">{settings.name}</th>
+                <th scope="col" className="px-5 py-4 font-semibold max-sm:px-4">Typical reseller</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-edge bg-panel">
@@ -287,17 +287,17 @@ export default async function HomePage() {
                 ["Currency & hours", "Your currency, your time zone", "USD only, one time zone"],
                 ["Refunds", "Written policy, full-term warranty", "Contradicting or missing"],
               ].map(([k, us, them]) => (
-                <tr key={k}>
-                  <th scope="row" className="px-5 py-4 font-semibold text-fg-2">
+                <tr key={k} className="max-sm:grid max-sm:grid-cols-2">
+                  <th scope="row" className="px-5 py-4 font-semibold text-fg-2 max-sm:col-span-2 max-sm:px-4 max-sm:pb-0 max-sm:text-xs max-sm:tracking-wide max-sm:uppercase">
                     {k}
                   </th>
-                  <td className="px-5 py-4">
+                  <td className="px-5 py-4 max-sm:px-4 max-sm:pt-2">
                     <span className="inline-flex items-center gap-2 text-fg">
                       <Icon name="check" className="size-4 shrink-0 text-good" />
                       {us}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-fg-3">
+                  <td className="px-5 py-4 text-fg-3 max-sm:px-4 max-sm:pt-2">
                     <span className="inline-flex items-center gap-2">
                       <Icon name="x" className="size-4 shrink-0 text-bad" />
                       {them}
@@ -394,7 +394,7 @@ function HeroTitle({ text }: { text: string }) {
  */
 function HeroPicks({ products }: { products: Product[] }) {
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-lime/10 via-transparent to-[#7c5cff]/15 blur-2xl" />
       <div className="flex items-center justify-between pb-3">
         <p className="eyebrow">Popular now</p>
