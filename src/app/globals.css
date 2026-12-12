@@ -42,6 +42,9 @@
     color-scheme: dark;
   }
   body {
+    /* Safety net: decorative glows must never make the page pan sideways on phones. `clip` (unlike
+       `hidden`) doesn't create a scroll container, so the sticky header keeps working. */
+    overflow-x: clip;
     background: var(--color-night);
     color: var(--color-fg);
     font-family: var(--font-sans);

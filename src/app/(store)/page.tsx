@@ -271,10 +271,10 @@ export default async function HomePage() {
         <div className="overflow-hidden rounded-[var(--radius-card)] border border-edge">
           <table className="w-full text-left text-sm">
             <thead className="bg-panel-2 text-xs tracking-wide text-fg-3 uppercase">
-              <tr>
-                <th scope="col" className="px-5 py-4 font-semibold"></th>
-                <th scope="col" className="px-5 py-4 font-semibold text-lime">{settings.name}</th>
-                <th scope="col" className="px-5 py-4 font-semibold">Typical reseller</th>
+              <tr className="max-sm:grid max-sm:grid-cols-2">
+                <th scope="col" className="px-5 py-4 font-semibold max-sm:hidden"></th>
+                <th scope="col" className="px-5 py-4 font-semibold text-lime max-sm:px-4">{settings.name}</th>
+                <th scope="col" className="px-5 py-4 font-semibold max-sm:px-4">Typical reseller</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-edge bg-panel">
@@ -287,17 +287,17 @@ export default async function HomePage() {
                 ["Currency & hours", "Your currency, your time zone", "USD only, one time zone"],
                 ["Refunds", "Written policy, full-term warranty", "Contradicting or missing"],
               ].map(([k, us, them]) => (
-                <tr key={k}>
-                  <th scope="row" className="px-5 py-4 font-semibold text-fg-2">
+                <tr key={k} className="max-sm:grid max-sm:grid-cols-2">
+                  <th scope="row" className="px-5 py-4 font-semibold text-fg-2 max-sm:col-span-2 max-sm:px-4 max-sm:pb-0 max-sm:text-xs max-sm:tracking-wide max-sm:uppercase">
                     {k}
                   </th>
-                  <td className="px-5 py-4">
+                  <td className="px-5 py-4 max-sm:px-4 max-sm:pt-2">
                     <span className="inline-flex items-center gap-2 text-fg">
                       <Icon name="check" className="size-4 shrink-0 text-good" />
                       {us}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-fg-3">
+                  <td className="px-5 py-4 text-fg-3 max-sm:px-4 max-sm:pt-2">
                     <span className="inline-flex items-center gap-2">
                       <Icon name="x" className="size-4 shrink-0 text-bad" />
                       {them}

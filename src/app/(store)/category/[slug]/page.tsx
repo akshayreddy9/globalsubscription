@@ -41,7 +41,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
       <JsonLd data={breadcrumbLd(crumbs)} />
       <JsonLd data={itemListLd(filterAndSort(all, { category: category.slug }))} />
       <JsonLd data={faqLd(category.faqs)} />
-      <div className="relative isolate">
+      <div className="relative isolate overflow-x-clip">
         <div aria-hidden className="absolute -top-32 left-1/4 -z-10 size-[30rem] rounded-full opacity-20 blur-[110px]" style={{ background: category.hue }} />
         <PageHeader eyebrow={category.blurb} title={category.name} intro={category.intro}>
           <div className="mb-6">
