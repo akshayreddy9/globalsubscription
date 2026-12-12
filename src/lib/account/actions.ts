@@ -5,6 +5,9 @@ import { readSettings } from "@/lib/db/repo";
 import { consumeLoginCode, saveLoginCode } from "@/lib/db/customers";
 import { openWallet, rotateKey, walletForCustomer } from "@/lib/db/resellers";
 import { clientIp } from "@/lib/ip";
+import { makeOrderId } from "@/lib/orders/pricing";
+import { TOPUP_MAX_CENTS, TOPUP_MIN_CENTS, cryptoEnabled } from "@/lib/payments/crypto";
+import { openCryptoInvoice } from "@/lib/payments/checkout";
 import { sendLoginCode } from "./email";
 import { DEMO_EMAIL, cleanCode, codeSecret, demoEnabled, hashCode, makeCode, normaliseEmail } from "./logic";
 import { currentCustomer, endSession, startSession } from "./session";
@@ -86,4 +89,28 @@ export async function createApiKeyAction(): Promise<{ ok: true; key: string } | 
   const wallet = await openWallet(customer);
   const key = await rotateKey(wallet.id);
   return key ? { ok: true, key } : { ok: false, error: "Could not create a key. Please try again." };
+}
+
+/** Opens a crypto payment page to add balance. The balance goes up automatically once it confirms. */
+export async function cryptoTopUpAction(amountCents: number): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const customer = await currentCustomer();
+  if (!customer) return { ok: false, error: "Please sign in again." };
+  if (!cryptoEnabled()) return { ok: false, error: "Crypto top-ups aren't available right now." };
+  if (!Number.isInteger(amountCents) || amountCents < TOPUP_MIN_CENTS || amountCents > TOPUP_MAX_CENTS) {
+    return { ok: false, error: `Enter an amount between $${TOPUP_MIN_CENTS / 100} and $${TOPUP_MAX_CENTS / 100}.` };
+  }
+  if (!(await allow(`topup:${customer.id}`, 10, HOUR))) return { ok: false, error: "Too many tries. Please wait a little." };
+  const wallet = await openWallet(customer);
+  if (!wallet.active) return { ok: false, error: "Your balance is paused. Please message us." };
+  const settings = await readSettings();
+  return openCryptoInvoice({
+    ref: makeOrderId("TU"),
+    kind: "topup",
+    orderId: null,
+    resellerId: wallet.id,
+    amountCents,
+    description: `${settings.name} balance top-up`,
+    successPath: "/account?topup=crypto",
+    cancelPath: "/account",
+  });
 }

@@ -30,7 +30,8 @@ export type OrderEmail = {
   to: string;
   lines: { title: string; planLabel: string; qty: number; totalCents: number }[];
   totalCents: number;
-  paidFromBalance: boolean;
+  /** How the customer is paying: already paid from balance, crypto payment page, or a payment link from the team. */
+  payment: "balance" | "crypto" | "request";
   trackUrl: string;
 };
 
@@ -38,9 +39,11 @@ export type OrderEmail = {
 export async function sendOrderConfirmation(o: OrderEmail): Promise<boolean> {
   if (!emailConfigured()) return false;
   const items = o.lines.map((l) => `${l.title} — ${l.planLabel}${l.qty > 1 ? ` × ${l.qty}` : ""}: ${usd(l.totalCents)}`);
-  const next = o.paidFromBalance
-    ? "It was paid from your account balance. We're activating it now."
-    : "Our team will confirm availability and send you a secure payment link. Delivery starts as soon as payment is confirmed.";
+  const next = {
+    balance: "It was paid from your account balance. We're activating it now.",
+    crypto: "Complete the crypto payment on the payment page. Once it's confirmed, the order is marked paid automatically and we start delivery. If you closed the page, open the tracking link below to pay.",
+    request: "Our team will confirm availability and send you a secure payment link. Delivery starts as soon as payment is confirmed.",
+  }[o.payment];
   try {
     await transport().sendMail({
       from: fromAddress(o.storeName),

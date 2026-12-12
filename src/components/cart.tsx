@@ -221,14 +221,15 @@ function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; 
 
 /* ---------- Cart page ---------- */
 
-export function CartView({ products }: { products: Product[] }) {
+export function CartView({ products, crypto = false }: { products: Product[]; crypto?: boolean }) {
   const cart = useCart();
   const prefs = usePrefs();
   const settings = useSettings();
   const formRef = useRef<HTMLFormElement>(null);
-  const [sent, setSent] = useState<{ orderId: string; totalCents: number; paid?: boolean; balanceCents?: number } | null>(null);
+  const [sent, setSent] = useState<{ orderId: string; totalCents: number; paid?: boolean; balanceCents?: number; cryptoError?: string } | null>(null);
   const [account, setAccount] = useState<AccountSummary | null>(null);
   const [paying, setPaying] = useState(false);
+  const [cryptoBusy, setCryptoBusy] = useState(false);
 
   // Signed-in customers can pay from their balance; everyone else checks out as a guest.
   useEffect(() => {
@@ -264,13 +265,15 @@ export function CartView({ products }: { products: Product[] }) {
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-lime text-lime-ink">
           <Icon name="check" className="size-7" />
         </span>
-        <h2 className="mt-5 text-2xl font-semibold">{sent.paid ? "Paid from your balance" : "Order request sent"}</h2>
+        <h2 className="mt-5 text-2xl font-semibold">{sent.paid ? "Paid from your balance" : sent.cryptoError ? "Order saved" : "Order request sent"}</h2>
         <p className="mt-3 text-fg-2">Your order number is</p>
         <p className="mt-1 font-mono text-3xl font-bold tracking-wider text-lime">{sent.orderId}</p>
         <p className="mt-3 text-sm text-fg-2">
           {sent.paid
             ? `${formatUsd(sent.totalCents)} was taken from your balance (${formatUsd(sent.balanceCents ?? 0)} left). Our team is activating it now — you can follow it on the tracking page or in your account.`
-            : `Total ${formatUsd(sent.totalCents)}. Our team will confirm availability and send you a secure payment link. Keep the number — you can check progress any time on the tracking page.`}
+            : sent.cryptoError
+              ? `${sent.cryptoError} Your order is saved, so nothing is lost — you can pay for it with crypto from the tracking page.`
+              : `Total ${formatUsd(sent.totalCents)}. Our team will confirm availability and send you a secure payment link. Keep the number — you can check progress any time on the tracking page.`}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link href={`/track-order?order=${encodeURIComponent(sent.orderId)}`} className="btn btn-ghost">
@@ -339,6 +342,33 @@ export function CartView({ products }: { products: Product[] }) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setPaying(false);
+    }
+  }
+
+  async function payWithCrypto() {
+    const form = formRef.current;
+    if (!form || !form.reportValidity()) return;
+    const data = new FormData(form);
+    const get = (k: string) => String(data.get(k) ?? "").trim();
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined };
+    setOrderError(null);
+    setCryptoBusy(true);
+    try {
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, payWithCrypto: true }).catch(() => ({
+        ok: false as const,
+        error: "We couldn't reach the store. Check your connection and try again.",
+      }));
+      if (!result.ok) return setOrderError(result.error);
+      clearCart();
+      if (result.payUrl) {
+        // Off to the NOWPayments page; it sends the customer back to the tracking page afterwards.
+        window.location.assign(result.payUrl);
+        return;
+      }
+      setSent({ orderId: result.orderId, totalCents: result.totalCents, cryptoError: result.payError });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setCryptoBusy(false);
     }
   }
 
@@ -474,6 +504,7 @@ export function CartView({ products }: { products: Product[] }) {
           ) : (
             <>
               <BalanceOption account={account} totalCents={shownTotal} paying={paying} onPay={payFromBalance} />
+              {crypto && <CryptoOption totalCents={shownTotal} busy={cryptoBusy} onPay={payWithCrypto} />}
               <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
             </>
           )}
@@ -488,6 +519,18 @@ export function CartView({ products }: { products: Product[] }) {
           </p>
         </form>
       </aside>
+    </div>
+  );
+}
+
+/** Automatic crypto checkout through NOWPayments' hosted payment page. */
+function CryptoOption({ totalCents, busy, onPay }: { totalCents: number; busy: boolean; onPay: () => void }) {
+  return (
+    <div className="grid gap-2 rounded-2xl border border-edge p-4">
+      <button type="button" disabled={busy} onClick={onPay} className="btn btn-primary w-full">
+        {busy ? "Opening payment page…" : `Pay ${formatUsd(totalCents)} with crypto`}
+      </button>
+      <p className="text-xs text-fg-3">USDT, BTC, ETH and many more. Confirmed automatically — your order is marked paid as soon as the payment clears. Or send the order request below.</p>
     </div>
   );
 }

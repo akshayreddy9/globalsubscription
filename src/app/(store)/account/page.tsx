@@ -11,6 +11,7 @@ import { getSettings } from "@/lib/data";
 import { ordersForAccount } from "@/lib/db/customers";
 import { readLedger, recentApiOrders, walletForCustomer } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
+import { cryptoEnabled } from "@/lib/payments/crypto";
 import { isOrderStatus, statusInfo } from "@/lib/orders/pricing";
 import { absoluteUrl, paths } from "@/lib/seo";
 
@@ -83,7 +84,7 @@ async function AccountArea() {
             <p className="font-display text-3xl font-bold tabular-nums">{formatUsd(wallet?.balanceCents ?? 0)}</p>
           </div>
           {wallet && !wallet.active && <p className="rounded-xl bg-bad/10 p-3 text-sm text-bad">Your balance is paused. Please message us.</p>}
-          <AddBalance hasBalance={Boolean(wallet)} links={links} />
+          <AddBalance hasBalance={Boolean(wallet)} links={links} crypto={cryptoEnabled()} />
           {ledger.length > 0 && (
             <ul className="divide-y divide-edge text-sm">
               {ledger.map((e) => (
