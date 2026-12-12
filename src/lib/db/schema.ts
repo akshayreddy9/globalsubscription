@@ -11,7 +11,7 @@ import { defaultSettings } from "@/lib/settings/schema";
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -75,6 +75,13 @@ const TABLES = [
   // Website orders paid from an account balance (refunded to the balance at most once).
   `CREATE TABLE IF NOT EXISTS wallet_payments (order_id TEXT PRIMARY KEY, reseller_id INTEGER NOT NULL, amount_cents INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS wallet_payments_reseller ON wallet_payments (reseller_id)`,
+  // v5: automatic crypto payments (NOWPayments). `ref` is the id sent to the provider: an order id
+  // for checkout, or a TU-… id for a balance top-up. `settled` flips once, so a payment is applied once.
+  `CREATE TABLE IF NOT EXISTS crypto_payments (
+     ref TEXT PRIMARY KEY, kind TEXT NOT NULL, order_id TEXT, reseller_id INTEGER, amount_cents INTEGER NOT NULL,
+     invoice_id TEXT, invoice_url TEXT, payment_id TEXT, status TEXT NOT NULL DEFAULT 'created', pay_currency TEXT,
+     paid_amount TEXT, settled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS crypto_payments_order ON crypto_payments (order_id)`,
 ];
 
 const upgrades: Record<number, string[]> = {

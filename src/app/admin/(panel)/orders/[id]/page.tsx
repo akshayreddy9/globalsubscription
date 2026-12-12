@@ -3,18 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, PageTitle } from "@/components/admin/kit";
 import { OrderPanel } from "@/components/admin/order-panel";
+import { cryptoPaymentForOrder } from "@/lib/db/crypto";
 import { readOrder } from "@/lib/db/ops";
 import { readSettings } from "@/lib/db/repo";
 import { apiOrderFor, walletPaymentFor } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { statusInfo } from "@/lib/orders/pricing";
+import { cryptoStatusLabel } from "@/lib/payments/labels";
 import { absoluteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Order" };
 
 export default async function OrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
-  const [order, settings, api, wallet] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id)]);
+  const [order, settings, api, wallet, crypto] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id), cryptoPaymentForOrder(id)]);
   if (!order) notFound();
   const info = statusInfo[order.status];
   const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -118,6 +120,37 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
                 </Link>
                 . No payment link is needed — deliver it and mark it Delivered. Cancelling or refunding returns the amount to their balance.
               </p>
+            </section>
+          )}
+
+          {crypto && (
+            <section className={`rounded-2xl border p-5 sm:p-6 ${crypto.settled ? "border-lime/25 bg-lime/[0.04]" : "border-white/[0.07] bg-white/[0.02]"}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-sans text-base font-bold tracking-normal">Crypto payment (NOWPayments)</h2>
+                <Badge tone={crypto.settled ? "good" : ["partially_paid", "mismatch", "failed", "expired"].includes(crypto.status) ? "warn" : "neutral"}>{cryptoStatusLabel[crypto.status] ?? crypto.status}</Badge>
+              </div>
+              <p className="mt-1 text-sm text-fg-2">
+                {crypto.settled
+                  ? "Paid and confirmed automatically. Deliver it and mark it Delivered."
+                  : crypto.status === "partially_paid" || crypto.status === "mismatch"
+                    ? "Only part of the amount arrived, or it didn't match. Check the payment in your NOWPayments dashboard and settle it with the customer."
+                    : "The order is marked paid automatically once the payment is confirmed. No payment link is needed."}{" "}
+                Refunds for crypto payments are made from the NOWPayments dashboard.
+              </p>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-fg-3">Asked for</dt>
+                  <dd className="mt-0.5 font-mono font-semibold">{formatUsd(crypto.amountCents)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-fg-3">Paid</dt>
+                  <dd className="mt-0.5 font-mono font-semibold">{crypto.paidAmount ? `${crypto.paidAmount} ${(crypto.payCurrency ?? "").toUpperCase()}` : "—"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-fg-3">NOWPayments payment ID</dt>
+                  <dd className="mt-0.5 font-mono font-semibold break-all">{crypto.paymentId ?? "—"}</dd>
+                </div>
+              </dl>
             </section>
           )}
 

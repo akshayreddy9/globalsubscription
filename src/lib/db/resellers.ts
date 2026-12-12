@@ -115,7 +115,7 @@ export async function readLedger(resellerId: number, limit = 50): Promise<Ledger
   }));
 }
 
-async function inTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+export async function inTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
   const tx = await (await db()).transaction("write");
   try {
     const result = await fn(tx);
@@ -129,7 +129,7 @@ async function inTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T>
   }
 }
 
-async function ledger(tx: Transaction, resellerId: number, amountCents: number, kind: LedgerEntry["kind"], orderId: string | null, note: string | null): Promise<number> {
+export async function ledger(tx: Transaction, resellerId: number, amountCents: number, kind: LedgerEntry["kind"], orderId: string | null, note: string | null): Promise<number> {
   const row = (await tx.execute({ sql: "SELECT balance_cents FROM resellers WHERE id = ?", args: [resellerId] })).rows[0];
   const balance = Number(row?.balance_cents ?? 0);
   await tx.execute({

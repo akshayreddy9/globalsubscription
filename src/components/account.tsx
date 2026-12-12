@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
-import { createApiKeyAction, demoSignInAction, openBalanceAction, requestCodeAction, signOutAction, verifyCodeAction } from "@/lib/account/actions";
+import { createApiKeyAction, cryptoTopUpAction, demoSignInAction, openBalanceAction, requestCodeAction, signOutAction, verifyCodeAction } from "@/lib/account/actions";
 import { Icon } from "./ui";
 
 /* Customer account: passwordless sign-in, sign-out, API key and "add balance". */
@@ -170,14 +170,23 @@ export function SignOutButton() {
   );
 }
 
-export function AddBalance({ hasBalance, links }: { hasBalance: boolean; links: { label: string; href: string; external: boolean }[] }) {
+export function AddBalance({ hasBalance, links, crypto = false }: { hasBalance: boolean; links: { label: string; href: string; external: boolean }[]; crypto?: boolean }) {
   const router = useRouter();
+  const params = useSearchParams();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [amount, setAmount] = useState("25");
+  const returned = params.get("topup") === "crypto";
 
   if (!open) {
     return (
+      <>
+      {returned && (
+        <p role="status" className="rounded-xl border border-lime/30 bg-lime/[0.06] p-3 text-sm text-fg-2">
+          <strong className="text-lime">Thanks!</strong> Your crypto payment is being confirmed. The balance goes up automatically once it clears, usually within a few minutes. Refresh this page to check.
+        </p>
+      )}
       <button
         type="button"
         disabled={pending}
@@ -196,12 +205,50 @@ export function AddBalance({ hasBalance, links }: { hasBalance: boolean; links: 
       >
         {pending ? "Please wait…" : "Add balance"}
       </button>
+      </>
     );
   }
 
+  const cents = Math.round(Number(amount) * 100);
   return (
     <div className="grid gap-3 rounded-2xl border border-edge p-4">
-      <p className="text-sm text-fg-2">Message us with the amount you want to add. We&apos;ll share payment details, and the balance shows here as soon as it&apos;s added.</p>
+      {crypto && (
+        <form
+          className="grid gap-2 border-b border-edge pb-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              setError(null);
+              const r = await cryptoTopUpAction(cents).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Try again." }));
+              if (r.ok) window.location.assign(r.url);
+              else setError(r.error);
+            });
+          }}
+        >
+          <label htmlFor="topup-amount" className="text-sm font-semibold">
+            Add with crypto (USD)
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="topup-amount"
+              inputMode="decimal"
+              type="number"
+              min={5}
+              max={1000}
+              step="0.01"
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="field font-mono"
+            />
+            <button type="submit" disabled={pending || !(cents >= 500 && cents <= 100_000)} className="btn btn-primary h-11 shrink-0 px-4">
+              {pending ? "Opening…" : "Pay with crypto"}
+            </button>
+          </div>
+          <p className="text-xs text-fg-3">$5 to $1,000. USDT, BTC, ETH and more. Added automatically once the payment clears.</p>
+        </form>
+      )}
+      <p className="text-sm text-fg-2">{crypto ? "Or message us" : "Message us"} with the amount you want to add. We&apos;ll share payment details, and the balance shows here as soon as it&apos;s added.</p>
       <div className="flex flex-wrap gap-2">
         {links.map((l) => (
           <a key={l.label} href={l.href} className="btn btn-ghost" {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>

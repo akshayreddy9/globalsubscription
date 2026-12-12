@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo, type OrderStatus } from "@/lib/orders/pricing";
-import { trackOrderAction, type TrackResult } from "@/lib/store-actions";
+import { cryptoStatusLabel } from "@/lib/payments/labels";
+import { cryptoPayLinkAction, trackOrderAction, type TrackResult } from "@/lib/store-actions";
 import { Icon } from "./ui";
 
 const FLOW: OrderStatus[] = ["new", "awaiting_payment", "paid", "delivered"];
@@ -14,9 +15,15 @@ export function TrackForm() {
   const params = useSearchParams();
   const [state, action, pending] = useActionState<TrackResult | null, FormData>(trackOrderAction, null);
   const order = state?.ok ? state.order : null;
+  const emailRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="space-y-6">
+      {params.get("paid") === "crypto" && !order && (
+        <p role="status" className="rounded-2xl border border-lime/30 bg-lime/[0.06] p-4 text-sm text-fg-2">
+          <strong className="text-lime">Thanks for paying with crypto.</strong> The payment is confirmed on the blockchain automatically, which can take a few minutes. Enter your email below to see your order&apos;s status.
+        </p>
+      )}
       <form action={action} className="card grid gap-4 p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div>
           <label htmlFor="t-order" className="text-sm font-semibold">
@@ -28,7 +35,7 @@ export function TrackForm() {
           <label htmlFor="t-email" className="text-sm font-semibold">
             Email used for the order
           </label>
-          <input id="t-email" name="email" type="email" required autoComplete="email" className="field mt-2" />
+          <input ref={emailRef} id="t-email" name="email" type="email" required autoComplete="email" className="field mt-2" />
         </div>
         <button disabled={pending} className="btn btn-primary h-11">
           {pending ? "Checking…" : "Check status"}
@@ -40,12 +47,12 @@ export function TrackForm() {
         )}
       </form>
 
-      {order && <OrderStatusCard order={order} />}
+      {order && <OrderStatusCard order={order} email={() => emailRef.current?.value ?? ""} />}
     </div>
   );
 }
 
-function OrderStatusCard({ order }: { order: Extract<TrackResult, { ok: true }>["order"] }) {
+function OrderStatusCard({ order, email }: { order: Extract<TrackResult, { ok: true }>["order"]; email: () => string }) {
   const status = isOrderStatus(order.status) ? order.status : "new";
   const info = statusInfo[status];
   const stopped = status === "cancelled" || status === "refunded";
@@ -66,6 +73,8 @@ function OrderStatusCard({ order }: { order: Extract<TrackResult, { ok: true }>[
           Updated {date(order.updatedAt)}
         </p>
       </div>
+
+      {order.crypto && <CryptoStatus orderId={order.id} crypto={order.crypto} email={email} />}
 
       {!stopped && (
         <ol className="grid grid-cols-4 gap-2 px-6 pt-6">
@@ -116,5 +125,43 @@ function OrderStatusCard({ order }: { order: Extract<TrackResult, { ok: true }>[
         </div>
       )}
     </section>
+  );
+}
+
+/** Crypto payment state for crypto orders, with a fresh payment page while it's unpaid. */
+function CryptoStatus({ orderId, crypto, email }: { orderId: string; crypto: { status: string; canPay: boolean }; email: () => string }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const label = cryptoStatusLabel[crypto.status] ?? "Waiting for payment";
+  const done = crypto.status === "finished";
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-edge p-6 ${done ? "bg-good/[0.06]" : "bg-panel-2/40"}`}>
+      <div>
+        <p className="text-xs font-semibold tracking-wide text-fg-3 uppercase">Crypto payment</p>
+        <p className={`mt-1 font-semibold ${done ? "text-good" : ""}`}>{label}</p>
+        {error && (
+          <p role="alert" className="mt-1 text-sm text-bad">
+            {error}
+          </p>
+        )}
+      </div>
+      {crypto.canPay && (
+        <button
+          type="button"
+          disabled={pending}
+          className="btn btn-primary"
+          onClick={() =>
+            start(async () => {
+              setError(null);
+              const r = await cryptoPayLinkAction(orderId, email()).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Try again." }));
+              if (r.ok) window.location.assign(r.url);
+              else setError(r.error);
+            })
+          }
+        >
+          {pending ? "Opening…" : "Pay with crypto"}
+        </button>
+      )}
+    </div>
   );
 }
