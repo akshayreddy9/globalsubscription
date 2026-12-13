@@ -4,6 +4,8 @@ export type BrandGlyph = { title: string; path: string };
 
 /** Which logo goes with a brand name (as typed in the admin). Unknown brands get a monogram instead. */
 const MATCHERS: [RegExp, keyof typeof brandGlyphs][] = [
+  [/youtube\s*music/i, "youtubemusic"],
+  [/apple\s*music/i, "applemusic"],
   [/youtube/i, "youtube"],
   [/netflix/i, "netflix"],
   [/spotify/i, "spotify"],

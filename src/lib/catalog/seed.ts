@@ -1,5 +1,6 @@
 import { CATEGORY_SETUP_COPY, RETIRED_PRODUCTS, withAccountSetup } from "./account-setup";
 import { withIndiaPricing } from "./india-pricing";
+import { indiaProducts } from "./india-products";
 import type { Category, Product } from "./types";
 
 /**
@@ -382,4 +383,4 @@ const originalProducts: Product[] = [
 ];
 
 /** What's sold now: no gift cards, and every product is set up on the customer's own account. */
-export const products: Product[] = originalProducts.filter((p) => !RETIRED_PRODUCTS.includes(p.slug)).map(withAccountSetup).map(withIndiaPricing);
+export const products: Product[] = [...originalProducts.filter((p) => !RETIRED_PRODUCTS.includes(p.slug)).map(withAccountSetup), ...indiaProducts].map(withIndiaPricing);

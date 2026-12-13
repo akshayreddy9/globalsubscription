@@ -7,6 +7,8 @@ import type { Product } from "./types";
  *
  *   12 months or longer → +30%    6 months → +35%    3 months → +40%    1 month → +50%
  *
+ * then rounded UP to the next .49 or .99 ($2.82 → $2.99, $22.92 → $22.99, $2.47 → $2.49).
+ *
  * Official India prices as checked in December 2026. Where the provider has no plan of that
  * length in India, the official monthly price × months is used. Update INDIA_OFFICIAL_INR when a
  * provider changes its price; the next deploy (schema upgrade) or an admin edit applies it.
@@ -44,7 +46,44 @@ export const INDIA_OFFICIAL_INR: Record<string, { inr: number; basis: string }> 
   "nord-24": { inr: 7352, basis: "2-year Basic" },
   // Bitdefender Total Security, 5 devices, 1 year: MRP ₹1,995.
   "bd-12": { inr: 1995, basis: "MRP, 5 devices 1 year" },
+  // Netflix (monthly only in India): Standard ₹499, Premium ₹649 a month.
+  "nfs-1": { inr: 499, basis: "Standard, monthly" },
+  "nfs-3": { inr: 1497, basis: "₹499 × 3" },
+  "nfs-12": { inr: 5988, basis: "₹499 × 12" },
+  "nfp-1": { inr: 649, basis: "Premium, monthly" },
+  "nfp-3": { inr: 1947, basis: "₹649 × 3" },
+  "nfp-6": { inr: 3894, basis: "₹649 × 6" },
+  "nfp-12": { inr: 7788, basis: "₹649 × 12" },
+  // Apple Music Individual: ₹139 a month (from July 2026).
+  "am-1": { inr: 139, basis: "monthly" },
+  "am-3": { inr: 417, basis: "₹139 × 3" },
+  "am-6": { inr: 834, basis: "₹139 × 6" },
+  "am-12": { inr: 1668, basis: "₹139 × 12" },
+  // YouTube Music Premium: ₹129 for 1 month prepaid, ₹119 a month, ₹1,190 for 12 months prepaid.
+  "ytm-1": { inr: 129, basis: "1-month prepaid" },
+  "ytm-3": { inr: 357, basis: "₹119 × 3" },
+  "ytm-12": { inr: 1190, basis: "12-month prepaid" },
+  // Canva Pro (1 person): ₹500 a month, ₹4,000 a year.
+  "canva-1": { inr: 500, basis: "monthly" },
+  "canva-12": { inr: 4000, basis: "annual" },
+  // Xbox Game Pass Ultimate: ₹1,089 a month (since April 2026).
+  "xgpu-1": { inr: 1089, basis: "monthly" },
+  "xgpu-3": { inr: 3267, basis: "₹1,089 × 3" },
+  "xgpu-12": { inr: 13068, basis: "₹1,089 × 12" },
+  // ChatGPT Go: ₹399 a month.
+  "cgo-1": { inr: 399, basis: "monthly" },
+  "cgo-3": { inr: 1197, basis: "₹399 × 3" },
+  "cgo-12": { inr: 4788, basis: "₹399 × 12" },
+  // LinkedIn Premium Career: about ₹1,899 a month (App Store India).
+  "li-1": { inr: 1899, basis: "monthly, App Store" },
+  "li-3": { inr: 5697, basis: "₹1,899 × 3" },
 };
+
+/** Rounds a price in cents up to the next .49 or .99. */
+export function roundUpToNinetyNine(cents: number): number {
+  const dollars = Math.floor(cents / 100) * 100;
+  return cents <= dollars + 49 ? dollars + 49 : dollars + 99;
+}
 
 /** Markup over the official India price for a plan of this many months. */
 export function indiaMarkup(months: number): number {
@@ -58,7 +97,7 @@ export function indiaMarkup(months: number): number {
 export function indiaPriceCents(planId: string, months: number | undefined): number | undefined {
   const official = INDIA_OFFICIAL_INR[planId];
   if (!official || !months) return undefined;
-  return Math.round((official.inr * (1 + indiaMarkup(months)) * 100) / INR_PER_USD);
+  return roundUpToNinetyNine(Math.ceil((official.inr * (1 + indiaMarkup(months)) * 100) / INR_PER_USD));
 }
 
 /** The product with each plan priced from its official India price (plans without one are unchanged). */
