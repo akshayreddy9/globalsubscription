@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BrandMark } from "./ui";
 
 /** Scrolling brand strip with a pause button (WCAG 2.2.2). Reduced-motion users get it static. */
 export function Marquee({ items }: { items: string[] }) {
@@ -13,9 +14,9 @@ export function Marquee({ items }: { items: string[] }) {
           style={paused ? { animationPlayState: "paused" } : undefined}
         >
           {[...items, ...items].map((b, i) => (
-            <li key={`${b}-${i}`} aria-hidden={i >= items.length} className="flex items-center gap-12 whitespace-nowrap">
+            <li key={`${b}-${i}`} aria-hidden={i >= items.length} className="group/brand flex items-center gap-2.5 whitespace-nowrap transition-colors hover:text-fg">
+              <BrandMark brand={b} className="size-6 opacity-80 transition group-hover/brand:opacity-100" />
               {b}
-              <span className="text-lime">✦</span>
             </li>
           ))}
         </ul>

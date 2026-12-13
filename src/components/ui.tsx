@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Faq, Product } from "@/lib/catalog";
+import { brandGlyph, brandMonogram, readableInk } from "@/lib/catalog/brand-logo";
 
 /* Presentational building blocks shared across pages. Server-safe (no hooks). */
 
@@ -47,30 +48,84 @@ export function Logo({ name, compact = false }: { name: string; compact?: boolea
   );
 }
 
-/** Poster-style product artwork built from brand colours and type — never third-party logos. */
+/** The brand's logo (Simple Icons glyph) in the current text colour, or a monogram when there is none. */
+export function BrandMark({ brand, className = "size-6" }: { brand: string; className?: string }) {
+  const glyph = brandGlyph(brand);
+  if (glyph) {
+    return (
+      <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className={className}>
+        <path d={glyph.path} />
+      </svg>
+    );
+  }
+  const mark = brandMonogram(brand);
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={className}>
+      <text x="12" y="12" dy="0.35em" textAnchor="middle" fill="currentColor" fontWeight={800} fontSize={[15, 15, 12, 10.5, 8][mark.length]} letterSpacing={-0.3} className="font-display">
+        {mark}
+      </text>
+    </svg>
+  );
+}
+
+/** Poster-style product artwork: brand colours, the brand's logo on a glass tile, and a large logo watermark. */
 export function ProductArt({ product, size = "card", label }: { product: Pick<Product, "art" | "brand">; size?: "card" | "hero" | "mini" | "banner"; label?: string }) {
-  const { from, to, ink } = product.art;
+  const { from, to } = product.art;
+  const ink = readableInk(product.art);
   const dims = {
-    mini: "size-14 rounded-xl text-[10px]",
+    mini: "size-14 rounded-xl",
     card: "aspect-[16/10] rounded-[14px] text-base sm:text-lg",
     hero: "aspect-square rounded-[24px] text-3xl sm:text-4xl",
-    banner: "h-24 w-full rounded-[16px] text-2xl",
+    banner: "h-24 w-full rounded-[16px] text-xl",
   }[size];
+  // Glass surfaces are tinted with the ink colour, so they work on light posters (dark ink) and dark ones alike.
+  const glass = {
+    background: `color-mix(in srgb, ${ink} 14%, transparent)`,
+    borderColor: `color-mix(in srgb, ${ink} 28%, transparent)`,
+  };
   return (
     <div
       aria-hidden
       className={`relative isolate flex shrink-0 overflow-hidden ${dims}`}
-      style={{ background: `radial-gradient(120% 90% at 15% 10%, ${from} 0%, ${to} 75%)`, color: ink }}
+      style={{ background: `radial-gradient(120% 90% at 15% 10%, ${from} 0%, ${to} 78%)`, color: ink }}
     >
-      <div className="absolute inset-0 -z-10 opacity-[0.12] [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:14px_14px]" />
-      <div className="absolute -right-6 -bottom-10 -z-10 size-2/3 rounded-full opacity-20 blur-2xl" style={{ background: ink }} />
+      {/* sheen + grain */}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-white/15 via-transparent to-black/20" />
+      <div className="absolute inset-0 -z-10 opacity-[0.10] [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:14px_14px]" />
       {size === "mini" ? (
-        <span className="m-auto px-1 text-center font-display leading-tight font-semibold">{product.brand.split(" ")[0]}</span>
+        <BrandMark brand={product.brand} className="m-auto size-7 drop-shadow-sm" />
       ) : (
-        <div className="flex w-full flex-col justify-between p-[7%]">
-          <span className="font-mono text-[0.6em] font-semibold tracking-[0.2em] uppercase opacity-80">{label ?? "Premium"}</span>
-          <span className="font-display leading-[1.05] font-bold tracking-tight">{product.brand}</span>
-        </div>
+        <>
+          <BrandMark
+            brand={product.brand}
+            className={`absolute -z-10 opacity-[0.16] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6 ${
+              size === "banner" ? "-right-3 -bottom-8 size-36 -rotate-12" : "-right-[12%] -bottom-[18%] size-[72%] -rotate-12"
+            }`}
+          />
+          {size === "banner" ? (
+            <div className="flex w-full items-center gap-4 px-5">
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl border shadow-lg shadow-black/20 backdrop-blur-sm" style={glass}>
+                <BrandMark brand={product.brand} className="size-8" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-mono text-[0.55em] font-semibold tracking-[0.2em] uppercase opacity-80">{label ?? "Premium"}</span>
+                <span className="block truncate font-display leading-tight font-bold tracking-tight">{product.brand}</span>
+              </span>
+            </div>
+          ) : (
+            <div className="flex w-full flex-col justify-between p-[7%]">
+              <span className="self-start rounded-full border px-[0.8em] py-[0.3em] font-mono text-[0.55em] font-semibold tracking-[0.18em] uppercase backdrop-blur-sm" style={glass}>
+                {label ?? "Premium"}
+              </span>
+              <span className="flex items-center gap-[0.55em]">
+                <span className="grid size-[2.4em] shrink-0 place-items-center rounded-[0.7em] border shadow-lg shadow-black/25 backdrop-blur-sm" style={glass}>
+                  <BrandMark brand={product.brand} className="size-[1.4em]" />
+                </span>
+                <span className="max-w-full min-w-0 font-display leading-[1.05] font-bold tracking-tight [overflow-wrap:anywhere]">{product.brand}</span>
+              </span>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

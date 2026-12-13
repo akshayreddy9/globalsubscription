@@ -22,8 +22,11 @@ export function ProductCard({ product, rating }: { product: Product; rating?: Re
     <article className="group relative flex h-full flex-col rounded-[22px] border border-edge bg-panel p-2.5 transition duration-200 hover:-translate-y-0.5 hover:border-edge-2 hover:bg-panel-2">
       <div className="relative">
         <ProductArt product={product} label={deliveryLabels[product.delivery.method].short} />
-        {product.badge && <span className="absolute top-3 right-3 rounded-full bg-lime px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-lime-ink uppercase shadow-lg shadow-black/30">{product.badge}</span>}
-        {saving && <span className="absolute right-3 bottom-3 rounded-full bg-night/85 px-2.5 py-1 text-xs font-bold text-coral backdrop-blur">Save up to {saving}%</span>}
+        {/* Badges sit top-right so they never cover the logo and brand name at the bottom of the art. */}
+        <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
+          {product.badge && <span className="rounded-full bg-lime px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-lime-ink uppercase shadow-lg shadow-black/30">{product.badge}</span>}
+          {saving && <span className="rounded-full bg-night/85 px-2.5 py-1 text-xs font-bold text-coral shadow-lg shadow-black/30 backdrop-blur">Save up to {saving}%</span>}
+        </div>
       </div>
       <div className="flex flex-1 flex-col px-2.5 pt-4 pb-2">
         <h3 className="font-display text-base font-semibold">
