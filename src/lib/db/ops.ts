@@ -141,6 +141,8 @@ export async function updateOrder(id: string, patch: { status?: OrderStatus; adm
     token,
     id,
   ]);
+  // The customer's sign-in details are only needed until the order is done.
+  if (status === "delivered" || status === "cancelled" || status === "refunded") await run("DELETE FROM order_credentials WHERE order_id = ?", [id]);
   return readOrder(id);
 }
 

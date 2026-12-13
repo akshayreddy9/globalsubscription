@@ -12,8 +12,8 @@ export const homeFaqs: Faq[] = [
     a: "Your own. Our team signs in to your account and activates the plan directly on it, so your history and settings stay yours. If your account has extra security or you'd rather not share it, we give you a brand-new account with the subscription already active. We never sell shared logins.",
   },
   {
-    q: "How do I share my sign-in safely?",
-    a: "Never through this website. After you pay, a team member messages you on WhatsApp or Telegram and asks for the sign-in details there. We sign in once, activate the plan and sign out, and we don't keep your details. You can change your password afterwards.",
+    q: "How is my sign-in kept safe?",
+    a: "You enter your account's email and password (and a backup code if it has 2-step verification) at checkout. They're encrypted the moment you send them, only our team can see them, and they're deleted as soon as your order is done — after 7 days at the latest. We sign in once, activate the plan and sign out. Change your password afterwards.",
   },
   {
     q: "Which countries do you sell to?",
@@ -49,7 +49,7 @@ export interface SafetyPoint {
 
 export const safetyPoints: SafetyPoint[] = [
   { icon: "key", title: "It's your account", body: "We activate the plan directly on an account you already own, so your history, playlists and settings stay yours. Or choose a brand-new ready account." },
-  { icon: "lock", title: "Sign-in shared privately", body: "Your sign-in is never typed into this website. Our team asks for it in a private WhatsApp or Telegram chat after payment, uses it once and doesn't keep it." },
+  { icon: "lock", title: "Your sign-in, encrypted", body: "The email and password you give us are encrypted, seen only by our team, used once to activate your plan and deleted when the order is done. Change your password afterwards." },
   { icon: "refresh", title: "Covered for the whole plan", body: "If a plan stops working through no action of yours, we fix it, set it up again or refund the unused days — not just for 24 hours." },
   { icon: "shield", title: "Ready within 6 hours", body: "Every order is set up within 6 hours of payment during team hours, and we message you the moment it's active." },
 ];
@@ -71,7 +71,7 @@ export const policies: Policy[] = [
     reviewed: false,
     updated: "2026-12-13",
     sections: [
-      { heading: "How delivery works", body: ["We don't send links, codes, keys or gift cards. Our team signs in to your own account and activates the plan directly on it, or, if you choose, gives you a brand-new account with the plan already active. Nothing is shipped physically.", "Sign-in details are shared only in a private WhatsApp or Telegram chat with our team after payment, used once to activate the plan, and not kept. We recommend changing your password afterwards."] },
+      { heading: "How delivery works", body: ["We don't send links, codes, keys or gift cards. Our team signs in to your own account and activates the plan directly on it, or, if you choose, gives you a brand-new account with the plan already active. Nothing is shipped physically.", "For your own account, you give us its email, password and, if it has 2-step verification, a backup code at checkout. They are encrypted on receipt, seen only by our team, used to activate the plan and deleted when the order is delivered, cancelled or refunded — after 7 days at the latest. Please change your password once we're done."] },
       { heading: "When", body: ["Every order is ready within 6 hours of payment during team hours. Our team's working hours are shown in your local time across the site. Orders received outside those hours are delivered when the team is back online.", "An order is only processed once payment has been confirmed."] },
       { heading: "If delivery is late", body: ["If we can't deliver within the stated time, contact us with your order number and you can choose to wait or receive a full refund."] },
     ],
@@ -96,7 +96,7 @@ export const policies: Policy[] = [
     reviewed: false,
     updated: "2026-11-17",
     sections: [
-      { heading: "What we collect", body: ["Your email address, the contact details you choose to give us (such as WhatsApp or Telegram), the email of the account you want upgraded, and your order details.", "Sign-in details for that account are only ever shared in a private chat with our team, used once to activate your plan, and never stored on our website or in our order records.", "Your currency choice is stored only in your own browser."] },
+      { heading: "What we collect", body: ["Your email address, the contact details you choose to give us (such as WhatsApp or Telegram), the email of the account you want upgraded, and your order details.", "If you ask us to set up your own account, its sign-in details (email, password and an optional 2-step-verification backup code). These are stored encrypted, are visible only to our team, are used only to activate your plan, and are deleted when your order is delivered, cancelled or refunded — after 7 days at the latest. They are never included in emails or chat messages.", "Your currency choice is stored only in your own browser."] },
       { heading: "Your rights", body: ["You can ask for a copy of your data or ask us to delete it by contacting support. Some order records must be kept for tax and accounting purposes."] },
     ],
   },

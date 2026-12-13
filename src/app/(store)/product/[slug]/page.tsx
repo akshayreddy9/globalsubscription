@@ -72,7 +72,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
                 ["key", "Account", "Yours or a new one"],
                 ["bolt", "Ready in", "Within 6 hours"],
                 ["refresh", "Warranty", "Full term"],
-                ["lock", "Your sign-in", "Private chat only"],
+                ["lock", "Your sign-in", "Encrypted, then deleted"],
               ] as [IconName, string, string][]
             ).map(([icon, k, v]) => (
               <li key={k} className="card flex items-center gap-3 p-3.5">

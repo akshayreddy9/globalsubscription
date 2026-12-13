@@ -227,8 +227,8 @@ export default async function HomePage() {
           {(
             [
               ["search", "Pick a plan", "Choose the service and duration. You see the official price and your discount before you decide."],
-              ["chat", "Order and pay", "Tell us the email of the account to upgrade — or ask for a brand-new ready account — and pay."],
-              ["lock", "Sign in privately", "Our team messages you on WhatsApp or Telegram to sign in to your account. Nothing is typed into or stored on this site."],
+              ["chat", "Order and pay", "Enter your account's email and password (plus a backup code if it uses 2-step verification) — or ask for a brand-new ready account — and pay."],
+              ["lock", "Kept encrypted", "Your sign-in is encrypted, seen only by our team, and deleted once your order is done. Change your password afterwards."],
               ["bolt", "Ready to use", "We activate the plan and hand the account back, ready to use — within 6 hours during team hours."],
             ] as [IconName, string, string][]
           ).map(([icon, title, body], i) => (
@@ -290,7 +290,7 @@ export default async function HomePage() {
             <tbody className="divide-y divide-edge bg-panel">
               {[
                 ["Account", "Your own account, or a new one just for you", "Shared logins or “private profiles”"],
-                ["Your sign-in", "Shared privately in chat, never stored", "Typed into checkout forms and kept"],
+                ["Your sign-in", "Encrypted, deleted after delivery", "Sent in plain chat and kept forever"],
                 ["Plan pricing", "Every duration priced separately", "Same price for 3, 6 or 12 months"],
                 ["Discounts", "Measured against the official price", "Inflated “was” prices"],
                 ["Stock & urgency", "Real stock status only", "“Only 3 left!” counters"],

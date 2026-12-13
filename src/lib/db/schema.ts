@@ -12,7 +12,7 @@ import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -83,6 +83,9 @@ const TABLES = [
      invoice_id TEXT, invoice_url TEXT, payment_id TEXT, status TEXT NOT NULL DEFAULT 'created', pay_currency TEXT,
      paid_amount TEXT, settled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS crypto_payments_order ON crypto_payments (order_id)`,
+  // v8: customers' sign-in details for "set up on my account" orders, sealed (AES-256-GCM) before
+  // storage and deleted once the order is closed or after 7 days. See lib/credentials.ts.
+  `CREATE TABLE IF NOT EXISTS order_credentials (order_id TEXT PRIMARY KEY, sealed TEXT NOT NULL, created_at TEXT NOT NULL, viewed_at TEXT)`,
 ];
 
 const upgrades: Record<number, InStatement[]> = {
@@ -124,6 +127,16 @@ const upgrades: Record<number, InStatement[]> = {
       sql: "UPDATE settings SET value = json_set(value, '$.about', replace(json_extract(value, '$.about'), ?, ?)) WHERE key = 'site' AND json_extract(value, '$.about') IS NOT NULL",
       args: [OLD_ABOUT_PARAGRAPH, NEW_ABOUT_PARAGRAPH],
     },
+  ],
+  // v8: customers now give their sign-in (encrypted) at checkout instead of in chat. The new table
+  // comes from TABLES above; this brings the steps, FAQ, safety and policy wording in line.
+  8: [
+    { sql: "UPDATE products SET data = json_set(data, '$.steps', json(?)) WHERE json_extract(data, '$.delivery.method') = 'account_setup'", args: [JSON.stringify(SETUP_STEPS)] },
+    {
+      sql: "UPDATE settings SET value = json_set(value, '$.homeFaqs', json(?), '$.safetyPoints', json(?)) WHERE key = 'content'",
+      args: [JSON.stringify(homeFaqs), JSON.stringify(safetyPoints)],
+    },
+    ...seedPolicies.map((p) => ({ sql: "UPDATE policies SET data = ? WHERE slug = ?", args: [JSON.stringify(p), p.slug] })),
   ],
 };
 

@@ -16,17 +16,21 @@ export const SETUP_WARRANTY =
 
 export const SETUP_STEPS = [
   "Choose your plan and place your order.",
-  "Tell us the email of the account to upgrade — or choose a brand-new ready account.",
-  "After payment, our team messages you privately on WhatsApp or Telegram to sign in to your account. Nothing is typed into or stored on this website.",
-  "We activate the plan and tell you when it's ready — within 6 hours during team hours.",
-  "Change your password afterwards if you like. We don't keep your sign-in details.",
+  "At checkout, enter your account's email and password — plus a backup code if it has 2-step verification, so we can sign in without an OTP. Or choose a brand-new ready account.",
+  "Your sign-in is encrypted the moment you send it and only our team can see it.",
+  "After payment, we sign in, activate the plan and tell you when it's ready — within 6 hours during team hours.",
+  "Change your password once we're done. Your sign-in details are deleted as soon as the order is complete.",
 ];
 
 /** Shared FAQs about the set-up itself, added to every product's own FAQs. */
 export const SETUP_FAQS: Faq[] = [
   {
     q: "Why do you need to sign in to my account?",
-    a: "We activate the plan ourselves, directly on your account, so nothing can go wrong with links or codes. A team member signs in once, turns the plan on and signs out. You can change your password afterwards.",
+    a: "We activate the plan ourselves, directly on your account, so nothing can go wrong with links or codes. A team member signs in once, turns the plan on and signs out. Your details are encrypted, deleted when the order is done, and you change your password afterwards.",
+  },
+  {
+    q: "What is a backup code and why do you ask for it?",
+    a: "If your account has 2-step verification, signing in normally sends you a one-time code (OTP). A backup code is a single-use code from your account's security settings that lets us sign in without waking you up for an OTP. For Google: myaccount.google.com → Security → 2-Step Verification → Backup codes.",
   },
   {
     q: "What if my account has extra security or I'd rather not share it?",

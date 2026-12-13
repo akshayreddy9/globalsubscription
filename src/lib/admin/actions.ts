@@ -15,6 +15,8 @@ import { clearRouteIndex } from "@/lib/route-index";
 import { siteSettingsSchema } from "@/lib/settings/schema";
 import { TAGS } from "@/lib/tags";
 import { requireAdmin, signIn, signOut } from "./auth";
+import { unseal, type SignInDetails } from "@/lib/credentials";
+import { deleteSignIn, markSignInViewed, readSealedSignIn } from "@/lib/db/credentials";
 
 /*
  * Every admin write. Each action re-checks the session, validates its input with zod, writes
@@ -340,4 +342,27 @@ export async function deleteCouponAction(code: string): Promise<ActionResult> {
   await ops.deleteCoupon(String(code));
   refresh();
   return { ok: true, message: "Coupon deleted." };
+}
+
+/* ---------- Customer sign-in details (encrypted; see lib/credentials.ts) ---------- */
+
+/** Decrypts an order's sign-in details for the signed-in admin and records that they were viewed. */
+export async function revealSignInAction(orderId: string): Promise<{ ok: true; details: SignInDetails } | { ok: false; error: string }> {
+  await requireAdmin();
+  const row = await readSealedSignIn(String(orderId));
+  if (!row) return { ok: false, error: "No sign-in details are stored for this order (already deleted)." };
+  try {
+    const details = unseal(row.sealed);
+    await markSignInViewed(String(orderId));
+    return { ok: true, details };
+  } catch {
+    return { ok: false, error: "These details can't be decrypted — the encryption key has changed. Ask the customer in chat." };
+  }
+}
+
+export async function deleteSignInAction(orderId: string): Promise<ActionResult> {
+  await requireAdmin();
+  await deleteSignIn(String(orderId));
+  refresh();
+  return { ok: true };
 }
