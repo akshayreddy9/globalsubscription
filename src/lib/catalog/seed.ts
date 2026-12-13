@@ -100,6 +100,7 @@ export const products: Product[] = [
     ],
     related: ["spotify-premium", "netflix-gift-card", "google-ai-pro"],
     featured: true,
+    heroRank: 1,
     updatedAt: "2026-11-15",
   },
   {
@@ -152,7 +153,8 @@ export const products: Product[] = [
     warranty: WARRANTY_FULL,
     faqs: [],
     related: ["netflix-gift-card", "youtube-premium"],
-    featured: false,
+    featured: true,
+    heroRank: 3,
     updatedAt: "2026-11-15",
   },
   {
@@ -183,6 +185,7 @@ export const products: Product[] = [
     faqs: [{ q: "Do you need my Spotify password?", a: "No. You redeem the code yourself." }],
     related: ["youtube-premium", "apple-gift-card"],
     featured: true,
+    heroRank: 2,
     updatedAt: "2026-11-15",
   },
   {

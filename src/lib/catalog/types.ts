@@ -62,6 +62,8 @@ export interface Product {
   faqs: Faq[];
   related: string[];
   featured: boolean;
+  /** Hero product: shown first everywhere, in this order (1 = first), and highlighted. */
+  heroRank?: number;
   updatedAt: string;
   /** Optional card tag such as "Bestseller" or "New" (set in the admin). */
   badge?: string;

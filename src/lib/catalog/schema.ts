@@ -54,6 +54,7 @@ export const productSchema = z
     faqs: z.array(faqSchema).max(20),
     related: z.array(z.string()).max(8),
     featured: z.boolean(),
+    heroRank: z.number().int().min(1).max(9).optional(),
     badge: z.string().trim().max(20).optional(),
     seoTitle: z.string().trim().max(70).optional(),
     seoDescription: z.string().trim().max(170).optional(),
@@ -134,7 +135,7 @@ export function issuesToErrors(error: z.ZodError): Record<string, string> {
 
 /** Turns validated form input into a stored product (keeps ids so carts and links keep working). */
 export function toProduct(input: ProductInput, id: string): { product: Product; active: boolean } {
-  const { active, badge, seoTitle, seoDescription, officialMonthlyCents, ...rest } = input;
+  const { active, badge, seoTitle, seoDescription, officialMonthlyCents, heroRank, ...rest } = input;
   const planIds = assignPlanIds(input.slug, input.plans);
   const product: Product = {
     ...rest,
@@ -144,6 +145,7 @@ export function toProduct(input: ProductInput, id: string): { product: Product; 
     updatedAt: new Date().toISOString().slice(0, 10),
     ...(officialMonthlyCents ? { officialMonthlyCents } : {}),
     ...(badge ? { badge } : {}),
+    ...(heroRank ? { heroRank } : {}),
     ...(seoTitle ? { seoTitle } : {}),
     ...(seoDescription ? { seoDescription } : {}),
   };

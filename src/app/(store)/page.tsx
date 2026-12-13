@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Marquee } from "@/components/marquee";
-import { ProductGrid } from "@/components/product-card";
+import { ProductGrid, TopPicks } from "@/components/product-card";
 import { RatingSummary, ReviewList, Stars } from "@/components/reviews";
 import { CountryChecker, Price, SupportStatus } from "@/components/prefs";
 import { SafetySection } from "@/components/safety";
@@ -34,9 +34,10 @@ export default async function HomePage() {
   ]);
   const { home } = settings;
   const sorted = filterAndSort(all);
-  const picked = sorted.filter((p) => p.featured);
+  const heroes = sorted.filter((p) => p.heroRank && isInStock(p)).slice(0, 3);
+  const picked = sorted.filter((p) => p.featured || p.heroRank);
   // Fill the grid to full rows of four with other in-stock products.
-  const featured = [...picked, ...sorted.filter((p) => !p.featured && isInStock(p))].slice(0, Math.max(4, Math.ceil(Math.min(picked.length, 8) / 4) * 4));
+  const featured = [...picked, ...sorted.filter((p) => !p.featured && !p.heroRank && isInStock(p))].slice(0, Math.max(4, Math.ceil(Math.min(picked.length, 8) / 4) * 4));
   const heroCards = featured.filter(isInStock).slice(0, 4);
   const bestsellers = rankBestsellers(all, orderCounts);
   const reviewSummary = summarise(reviews);
@@ -119,6 +120,14 @@ export default async function HomePage() {
       <section aria-label="Services we offer" className="border-b border-edge py-5">
         <Marquee items={brands} />
       </section>
+
+      {/* Hero products — the owner's top picks, set in the admin ("Hero product position") */}
+      {heroes.length > 0 && (
+        <section aria-labelledby="top-picks" className="container-x pt-16">
+          <SectionHeading id="top-picks" eyebrow="Top picks" title="Our most popular subscriptions" />
+          <TopPicks products={heroes} />
+        </section>
+      )}
 
       {/* Stats — derived from the catalog and settings, not marketing claims */}
       <section aria-label="At a glance" className="container-x pt-16">
