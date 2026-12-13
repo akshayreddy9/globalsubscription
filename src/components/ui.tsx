@@ -114,7 +114,7 @@ export function ProductArt({ product, size = "card", label }: { product: Pick<Pr
               </span>
             </div>
           ) : (
-            <div className={`flex w-full flex-col justify-between p-[7%] ${size === "card" ? "text-[min(1em,8.6cqw)]" : ""}`}>
+            <div className={`flex w-full flex-col justify-between p-[7%] ${size === "card" ? "text-[min(1em,7.6cqw)]" : ""}`}>
               <span className="self-start rounded-full border px-[0.8em] py-[0.3em] font-mono text-[0.55em] font-semibold tracking-[0.18em] uppercase backdrop-blur-sm" style={glass}>
                 {label ?? "Premium"}
               </span>

@@ -40,7 +40,9 @@ export default async function HomePage() {
   // Fill the grid to full rows of four with other in-stock products.
   const featured = [...picked, ...sorted.filter((p) => !p.featured && !p.heroRank && isInStock(p))].slice(0, Math.max(4, Math.ceil(Math.min(picked.length, 8) / 4) * 4));
   // "Popular now" slider: the picks first, then every other in-stock product.
-  const heroCards = [...featured, ...sorted.filter((p) => !featured.includes(p))].filter(isInStock).slice(0, 10);
+  const pool = [...featured, ...sorted.filter((p) => !featured.includes(p))].filter(isInStock);
+  // Full pages of four only (at most three pages), so no page of the slider is half empty.
+  const heroCards = pool.slice(0, Math.min(12, Math.max(4, pool.length - (pool.length % 4))));
   const bestsellers = rankBestsellers(all, orderCounts);
   const reviewSummary = summarise(reviews);
   const titles = Object.fromEntries(all.map((p) => [p.slug, p.title]));
@@ -412,24 +414,31 @@ function HeroPicks({ products }: { products: Product[] }) {
           See all →
         </Link>
       </div>
-      <Slider label="Popular subscriptions" count={products.length}>
-        {products.map((p) => {
-          const plan = cheapestPlan(p);
-          return (
-            <li key={p.id} className="shrink-0 basis-[calc(50%-6px)] snap-start">
-              <Link
-                href={paths.product(p.slug)}
-                className="group block h-full rounded-[22px] border border-white/10 bg-panel/90 p-2 shadow-2xl shadow-black/50 backdrop-blur transition duration-200 hover:border-lime/50"
-              >
-                <ProductArt product={p} label={plan.label} />
-                <div className="px-2 pt-3 pb-1.5">
-                  <span className="line-clamp-2 min-h-10 text-sm leading-tight font-semibold group-hover:text-lime">{p.title}</span>
-                  <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(p, plan)} pct={savingPercent(p, plan)} size="md" className="mt-1.5" />
-                </div>
-              </Link>
-            </li>
-          );
-        })}
+      {/* Pages of four (2 × 2); swipe or use the arrows for the next four. */}
+      <Slider label="Popular subscriptions" count={Math.ceil(products.length / 4)}>
+        {Array.from({ length: Math.ceil(products.length / 4) }, (_, page) => (
+          <li key={page} className="shrink-0 basis-full snap-start">
+            <ul className="grid grid-cols-2 gap-3">
+              {products.slice(page * 4, page * 4 + 4).map((p) => {
+                const plan = cheapestPlan(p);
+                return (
+                  <li key={p.id}>
+                    <Link
+                      href={paths.product(p.slug)}
+                      className="group block h-full rounded-[22px] border border-white/10 bg-panel/90 p-2 shadow-2xl shadow-black/50 backdrop-blur transition duration-200 hover:border-lime/50"
+                    >
+                      <ProductArt product={p} label={plan.label} />
+                      <div className="px-2 pt-3 pb-1.5">
+                        <span className="line-clamp-2 min-h-10 text-sm leading-tight font-semibold group-hover:text-lime">{p.title}</span>
+                        <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(p, plan)} pct={savingPercent(p, plan)} size="md" className="mt-1.5" />
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
       </Slider>
     </div>
   );

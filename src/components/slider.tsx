@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * Horizontal, swipeable row (scroll-snap) with arrow buttons and position dots. Children are the
- * slides; each should set its own width (e.g. `basis-[46%] shrink-0`). Works with touch, trackpad,
+ * slides; each should set its own width (e.g. `basis-full shrink-0` for whole pages). `count` is
+ * the number of slides. Works with touch, trackpad,
  * mouse wheel + shift, and the arrow buttons; nothing moves on its own.
  */
 export function Slider({ children, label, count }: { children: ReactNode; label: string; count: number }) {
   const ref = useRef<HTMLUListElement>(null);
-  const [state, setState] = useState({ atStart: true, atEnd: count <= 2, page: 0, pages: 1 });
+  const [state, setState] = useState({ atStart: true, atEnd: count <= 1, page: 0, pages: count });
 
   useEffect(() => {
     const el = ref.current;
@@ -33,7 +34,14 @@ export function Slider({ children, label, count }: { children: ReactNode; label:
     };
   }, [count]);
 
-  const move = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.9, behavior: "smooth" });
+  // Go to a whole page from the nearest one, so a click mid-swipe still lands exactly on a page.
+  const move = (dir: 1 | -1) => {
+    const el = ref.current;
+    if (!el) return;
+    const step = el.scrollWidth / Math.max(1, count);
+    const target = Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / step) + dir));
+    el.scrollTo({ left: target * step, behavior: "smooth" });
+  };
   const arrow = "grid size-9 place-items-center rounded-full border border-edge bg-panel text-fg-2 transition hover:border-lime hover:text-lime disabled:pointer-events-none disabled:opacity-30";
 
   return (
