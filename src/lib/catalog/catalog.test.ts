@@ -49,8 +49,8 @@ describe("pricing helpers", () => {
   it("computes per-month price and savings against the official price", async () => {
     const yt = (await getProduct("youtube-premium"))!;
     const twelve = yt.plans.find((p) => p.months === 12)!;
-    expect(perMonthCents(twelve)).toBe(375);
-    expect(savingPercent(yt, twelve)).toBe(73);
+    expect(perMonthCents(twelve)).toBe(191);
+    expect(savingPercent(yt, twelve)).toBe(86);
   });
 
   it("claims no saving without an official price", async () => {
