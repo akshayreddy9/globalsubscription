@@ -4,7 +4,6 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { countryName } from "@/config/countries";
 import { perMonthCents, savingPercent, type Product } from "@/lib/catalog/logic";
 import { addToCart, clearCart, maxQtyFor, setLineQty, useCart, usePrefs } from "@/lib/client/store";
 import { formatEstimate, formatUsd } from "@/lib/money";
@@ -14,7 +13,7 @@ import { accountSummaryAction, type AccountSummary } from "@/lib/account/actions
 import { checkCouponAction, placeOrderAction, type CouponCheck } from "@/lib/store-actions";
 import { ChannelButtons, Field } from "./channels";
 import { RestockForm } from "./request-form";
-import { AvailabilityBadge, CurrencyNote, Price, useAvailableHere } from "./prefs";
+import { AvailabilityBadge, CurrencyNote, Price } from "./prefs";
 import { useSettings } from "./settings-provider";
 import { Icon, ProductArt } from "./ui";
 
@@ -38,8 +37,7 @@ export function PlanPicker({ product }: { product: Product }) {
   const actionsRef = useRef<HTMLDivElement>(null);
   const actionsVisible = useInView(actionsRef);
   const plan = product.plans.find((p) => p.id === planId)!;
-  const here = useAvailableHere(product.availability);
-  const blocked = !plan.inStock || here === false;
+  const blocked = !plan.inStock;
   const max = maxQtyFor(plan);
 
   function add() {
@@ -123,7 +121,6 @@ export function PlanPicker({ product }: { product: Product }) {
           <RestockForm key={plan.id} slug={product.slug} title={`${product.title} — ${plan.label}`} />
         </div>
       )}
-      {here === false && <p className="mt-3 text-sm text-bad">This service doesn&apos;t work in your selected country, so it can&apos;t be ordered for it.</p>}
 
       {/* Sticky buy bar on phones, shown once the main buttons scroll out of view. */}
       <MobileBuyBar visible={!actionsVisible && !toast} title={product.title} planLabel={plan.label} cents={plan.priceCents} disabled={blocked} onBuy={buyNow} />
@@ -328,7 +325,7 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
     if (!form || !form.reportValidity()) return;
     const data = new FormData(form);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined };
     setOrderError(null);
     setPaying(true);
     try {
@@ -350,7 +347,7 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
     if (!form || !form.reportValidity()) return;
     const data = new FormData(form);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined };
     setOrderError(null);
     setCryptoBusy(true);
     try {
@@ -375,7 +372,7 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
   async function build(channel: Channel): Promise<string | null> {
     const data = new FormData(formRef.current!);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, country: prefs.country ? countryName(prefs.country) : undefined };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined };
     setOrderError(null);
     // The order is saved and re-priced on the server first; the message carries its number.
     const result = await placeOrderAction({ lines: cartInput, channel, coupon: appliedCoupon?.code, customer }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));

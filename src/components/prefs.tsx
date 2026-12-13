@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useSyncExternalStore } from "react";
-import { COUNTRIES, countryName, currencyForCountry, isCountryCode } from "@/config/countries";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { COUNTRIES, countryName, isCountryCode, type CountryCode } from "@/config/countries";
 import { CURRENCIES, isCurrencyCode } from "@/config/currencies";
 import { isAvailableIn, type Availability } from "@/lib/catalog/logic";
 import { setPrefs, usePrefs } from "@/lib/client/store";
@@ -38,124 +38,152 @@ export function CurrencyNote({ cents }: { cents?: number }) {
   );
 }
 
-/* ---------- Country & currency picker ---------- */
+/* ---------- Currency picker ---------- */
 
-function useCountryOptions() {
-  return useMemo(() => COUNTRIES.map((c) => ({ code: c, name: countryName(c) })).sort((a, b) => a.name.localeCompare(b.name)), []);
-}
+const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
 
-export function PrefsPicker() {
-  const prefs = usePrefs();
-  const ref = useRef<HTMLDialogElement>(null);
-  const countries = useCountryOptions();
-  const label = prefs.country ? countryName(prefs.country) : "Worldwide";
+/**
+ * One tap to change the display currency. A custom listbox (not the browser's native menu) so the
+ * open list matches the site: dark panel, lime highlight. Keyboard: arrows, Home/End, Enter, Escape.
+ */
+export function CurrencyPicker() {
+  const { currency } = usePrefs();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const listId = useId();
+
+  const openList = () => {
+    setActive(Math.max(0, CURRENCIES.findIndex((c) => c.code === currency)));
+    setOpen(true);
+  };
+  const close = (focusButton = true) => {
+    setOpen(false);
+    if (focusButton) buttonRef.current?.focus();
+  };
+  const choose = (code: string) => {
+    if (isCurrencyCode(code)) setPrefs({ currency: code });
+    close();
+  };
+
+  // Close on outside click; focus the list and keep the active option in view while open.
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) close(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+  useEffect(() => {
+    if (open) listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
+
+  const onListKey = (e: React.KeyboardEvent) => {
+    const last = CURRENCIES.length - 1;
+    const moves: Record<string, number> = { ArrowDown: Math.min(last, active + 1), ArrowUp: Math.max(0, active - 1), Home: 0, End: last };
+    if (e.key in moves) {
+      e.preventDefault();
+      setActive(moves[e.key]);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      choose(CURRENCIES[active].code);
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      if (e.key === "Escape") e.preventDefault();
+      close(e.key === "Escape");
+    } else if (/^[a-z]$/i.test(e.key)) {
+      // Type a letter to jump to the next currency starting with it.
+      const k = e.key.toUpperCase();
+      const order = [...CURRENCIES.slice(active + 1), ...CURRENCIES.slice(0, active + 1)];
+      const hit = order.find((c) => c.code.startsWith(k));
+      if (hit) setActive(CURRENCIES.indexOf(hit));
+    }
+  };
 
   return (
-    <>
+    <div ref={rootRef} className="relative shrink-0">
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => ref.current?.showModal()}
-        className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-edge bg-panel px-3 text-xs font-semibold text-fg-2 hover:border-edge-2 hover:text-fg"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-label={`Prices shown in ${currency}. Change currency`}
+        onClick={() => (open ? close() : openList())}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            openList();
+          }
+        }}
+        className={`flex h-10 items-center gap-1.5 rounded-full border bg-panel pr-2.5 pl-3 text-xs font-semibold transition hover:border-edge-2 hover:text-fg ${open ? "border-lime text-fg" : "border-edge text-fg-2"}`}
       >
         <Icon name="globe" className="size-4 text-lime" />
-        {/* Icon + currency only on small phones, so the header never overflows. */}
-        <span className="hidden max-w-28 truncate sm:inline">{label}</span>
-        <span className="hidden text-fg-3 sm:inline">·</span>
-        <span className="font-mono">{prefs.currency}</span>
-        <span className="sr-only">
-          {label} — change country and currency
-        </span>
+        <span className="font-mono">{currency}</span>
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className={`size-3.5 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
-      <dialog ref={ref} className="m-auto w-[min(92vw,26rem)] rounded-[var(--radius-card)] border border-edge-2 bg-panel p-0 text-fg backdrop:bg-black/70 backdrop:backdrop-blur-sm">
-        <form
-          method="dialog"
-          className="p-6"
-          onSubmit={(e) => {
-            const data = new FormData(e.currentTarget);
-            const country = data.get("country");
-            const currency = data.get("currency");
-            setPrefs({ country: isCountryCode(country) ? country : null, currency: isCurrencyCode(currency) ? currency : "USD" });
-          }}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-semibold">Your country & currency</h2>
-              <p className="mt-1 text-sm text-fg-2">We use your country to check which services work for you.</p>
-            </div>
-            <button type="submit" value="cancel" formNoValidate aria-label="Close" className="rounded-full p-1 text-fg-3 hover:text-fg">
-              <Icon name="x" />
-            </button>
-          </div>
-          <label className="mt-6 block text-sm font-semibold" htmlFor="pref-country">
-            Country
-          </label>
-          <select
-            id="pref-country"
-            name="country"
-            defaultValue={prefs.country ?? ""}
-            key={`c-${prefs.country}`}
-            className="field mt-2"
-            onChange={(e) => {
-              const select = e.currentTarget.form?.elements.namedItem("currency") as HTMLSelectElement | null;
-              if (select && isCountryCode(e.currentTarget.value)) select.value = currencyForCountry(e.currentTarget.value);
-            }}
+      {open && (
+        <div className="absolute top-full right-0 z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge-2 bg-panel shadow-2xl shadow-black/60">
+          <p className="border-b border-edge px-4 py-3 text-xs text-fg-3">Show prices in · checkout is in USD</p>
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            tabIndex={-1}
+            aria-label="Currency"
+            aria-activedescendant={`${listId}-${active}`}
+            onKeyDown={onListKey}
+            className="max-h-80 overflow-y-auto overscroll-contain p-1.5 outline-none [scrollbar-width:thin]"
           >
-            <option value="">Other / prefer not to say</option>
-            {countries.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <label className="mt-4 block text-sm font-semibold" htmlFor="pref-currency">
-            Show prices in
-          </label>
-          <select id="pref-currency" name="currency" defaultValue={prefs.currency} key={`k-${prefs.currency}`} className="field mt-2">
-            {CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code}
-                {c.code === "USD" ? " — US dollar (checkout currency)" : ""}
-              </option>
-            ))}
-          </select>
-          <p className="mt-3 text-xs text-fg-3">All orders are charged in USD. Other currencies are estimates.</p>
-          <button type="submit" className="btn btn-primary mt-6 w-full">
-            Save
-          </button>
-        </form>
-      </dialog>
-    </>
+            {CURRENCIES.map((c, i) => {
+              const selected = c.code === currency;
+              return (
+                <li
+                  key={c.code}
+                  id={`${listId}-${i}`}
+                  data-index={i}
+                  role="option"
+                  aria-selected={selected}
+                  onPointerEnter={() => setActive(i)}
+                  onClick={() => choose(c.code)}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${i === active ? "bg-panel-2 text-fg" : "text-fg-2"}`}
+                >
+                  <span className={`w-10 font-mono text-xs font-semibold ${selected ? "text-lime" : "text-fg"}`}>{c.code}</span>
+                  <span className="min-w-0 flex-1 truncate">{currencyNames.of(c.code) ?? c.code}</span>
+                  {c.code === "USD" && <span className="rounded-full bg-lime/15 px-2 py-0.5 text-[10px] font-bold text-lime uppercase">Checkout</span>}
+                  {selected && <Icon name="check" className="size-4 shrink-0 text-lime" />}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
 /* ---------- Availability ---------- */
 
+/** Where a service works, without asking for the visitor's country. */
 export function AvailabilityBadge({ availability, compact = false }: { availability: Availability; compact?: boolean }) {
-  const { country } = usePrefs();
-  if (!country) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-fg-2">
-        <Icon name="globe" className="size-4 text-fg-3" />
-        {availability.kind === "worldwide" ? "Works worldwide" : "Choose your country (top of page) to check availability"}
-      </p>
-    );
-  }
-  const ok = isAvailableIn(availability, country);
-  const name = countryName(country);
+  const text =
+    availability.kind === "worldwide"
+      ? "Works worldwide"
+      : availability.kind === "except"
+        ? `Works almost everywhere (not in ${availability.countries.length} ${availability.countries.length === 1 ? "country" : "countries"})`
+        : `Works in ${availability.countries.length} ${availability.countries.length === 1 ? "country" : "countries"}`;
   return (
-    <p className={`flex items-center gap-2 text-sm font-semibold ${ok ? "text-good" : "text-bad"}`}>
-      <span className={`grid size-5 place-items-center rounded-full ${ok ? "bg-good/15" : "bg-bad/15"}`}>
-        <Icon name={ok ? "check" : "x"} className="size-3" />
-      </span>
-      {ok ? `Works in ${name}` : `Not available in ${name}`}
-      {!compact && !ok && <span className="font-normal text-fg-3">— see where it works below</span>}
+    <p className="flex items-center gap-2 text-sm text-fg-2">
+      <Icon name="globe" className="size-4 text-fg-3" />
+      {text}
+      {!compact && availability.kind !== "worldwide" && <span className="text-fg-3">— see the list below</span>}
     </p>
   );
-}
-
-export function useAvailableHere(availability: Availability): boolean | null {
-  const { country } = usePrefs();
-  return country ? isAvailableIn(availability, country) : null;
 }
 
 export function AvailabilityList({ availability }: { availability: Availability }) {
@@ -169,11 +197,10 @@ export function AvailabilityList({ availability }: { availability: Availability 
   );
 }
 
-/** Homepage widget: pick a country, see how many services work there. */
+/** Homepage widget: pick a country, see how many services work there. Nothing is saved. */
 export function CountryChecker({ products }: { products: { slug: string; title: string; availability: Availability }[] }) {
-  const prefs = usePrefs();
-  const countries = useCountryOptions();
-  const country = prefs.country;
+  const [country, setCountry] = useState<CountryCode | null>(null);
+  const countries = useMemo(() => COUNTRIES.map((c) => ({ code: c, name: countryName(c) })).sort((a, b) => a.name.localeCompare(b.name)), []);
   const available = country ? products.filter((p) => isAvailableIn(p.availability, country)) : products;
 
   return (
@@ -186,7 +213,7 @@ export function CountryChecker({ products }: { products: { slug: string; title: 
         value={country ?? ""}
         onChange={(e) => {
           const value = e.currentTarget.value;
-          setPrefs({ country: isCountryCode(value) ? value : null, currency: isCountryCode(value) ? currencyForCountry(value) : prefs.currency });
+          setCountry(isCountryCode(value) ? value : null);
         }}
         className="field mt-2 h-12 text-base"
       >

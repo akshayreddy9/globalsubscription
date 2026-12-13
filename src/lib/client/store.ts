@@ -1,17 +1,16 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { guessCountry, currencyForCountry, isCountryCode, type CountryCode } from "@/config/countries";
 import { isCurrencyCode, type CurrencyCode } from "@/config/currencies";
 
 /*
- * Per-visitor state kept in localStorage: chosen country/currency and the cart.
- * The server always renders the defaults (USD, no country); the browser takes over after
+ * Per-visitor state kept in localStorage: chosen display currency and the cart.
+ * Prices show in USD (the checkout currency) until the visitor picks another; the server always
+ * renders USD and the browser takes over after
  * hydration. Storage access is wrapped because it can throw in private modes.
  */
 
 export interface Prefs {
-  country: CountryCode | null;
   currency: CurrencyCode;
 }
 
@@ -23,7 +22,7 @@ export interface CartLine {
 
 const PREFS_KEY = "nk:prefs";
 const CART_KEY = "nk:cart";
-const SERVER_PREFS: Prefs = { country: null, currency: "USD" };
+const SERVER_PREFS: Prefs = { currency: "USD" };
 const EMPTY_CART: CartLine[] = [];
 
 const listeners = new Set<() => void>();
@@ -68,12 +67,7 @@ function subscribe(listener: () => void) {
 function loadPrefs(): Prefs {
   if (prefsCache) return prefsCache;
   const saved = read<Prefs>(PREFS_KEY) as Partial<Prefs> | null;
-  if (saved && isCurrencyCode(saved.currency)) {
-    prefsCache = { country: isCountryCode(saved.country) ? saved.country : null, currency: saved.currency };
-  } else {
-    const country = guessCountry(navigator.languages ?? [navigator.language], Intl.DateTimeFormat().resolvedOptions().timeZone);
-    prefsCache = { country, currency: country ? currencyForCountry(country) : "USD" };
-  }
+  prefsCache = saved && isCurrencyCode(saved.currency) ? { currency: saved.currency } : SERVER_PREFS;
   return prefsCache;
 }
 

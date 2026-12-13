@@ -13,7 +13,7 @@ export const homeFaqs: Faq[] = [
   },
   {
     q: "Which countries do you sell to?",
-    a: "We sell the same services to customers everywhere. Some providers restrict where their service works, so each product shows a country check — pick your country at the top of the page and you'll see straight away whether it works for you.",
+    a: "We sell the same services to customers everywhere. Some providers restrict where their service works, so each product page lists the countries it works in, and the country checker on the home page shows what works where you live.",
   },
   {
     q: "Which currency will I pay in?",
@@ -92,7 +92,7 @@ export const policies: Policy[] = [
     reviewed: false,
     updated: "2026-11-17",
     sections: [
-      { heading: "What we collect", body: ["Your email address, the contact details you choose to give us (such as WhatsApp or Telegram), and your order details. We never ask for passwords to third-party services.", "Your country and currency choices are stored only in your own browser."] },
+      { heading: "What we collect", body: ["Your email address, the contact details you choose to give us (such as WhatsApp or Telegram), and your order details. We never ask for passwords to third-party services.", "Your currency choice is stored only in your own browser."] },
       { heading: "Your rights", body: ["You can ask for a copy of your data or ask us to delete it by contacting support. Some order records must be kept for tax and accounting purposes."] },
     ],
   },
