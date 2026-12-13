@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Marquee } from "@/components/marquee";
-import { ProductGrid, TopPicks } from "@/components/product-card";
+import { CompactPricePanel, ProductGrid, TopPicks } from "@/components/product-card";
 import { RatingSummary, ReviewList, Stars } from "@/components/reviews";
-import { CountryChecker, DealPrice, Price, SupportStatus } from "@/components/prefs";
+import { CountryChecker, Price, SupportStatus } from "@/components/prefs";
 import { Slider } from "@/components/slider";
 import { SafetySection } from "@/components/safety";
 import { SearchForm } from "@/components/site-chrome";
 import { FaqList, Icon, JsonLd, ProductArt, SectionHeading, type IconName } from "@/components/ui";
 import { CURRENCIES } from "@/config/currencies";
-import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, officialPriceCents, savingPercent, type Product } from "@/lib/catalog";
+import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, type Product } from "@/lib/catalog";
 import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
 import { getContent, getRatingsBySlug, getRecentOrderCounts, getSettings, listApprovedReviews, summarise } from "@/lib/data";
 import { faqLd, organizationLd, paths, websiteLd } from "@/lib/seo";
@@ -430,7 +430,7 @@ function HeroPicks({ products }: { products: Product[] }) {
                       <ProductArt product={p} label={plan.label} />
                       <div className="px-2 pt-3 pb-1.5">
                         <span className="line-clamp-2 min-h-10 text-sm leading-tight font-semibold group-hover:text-lime">{p.title}</span>
-                        <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(p, plan)} pct={savingPercent(p, plan)} size="md" className="mt-1.5" />
+                        <CompactPricePanel product={p} />
                       </div>
                     </Link>
                   </li>
