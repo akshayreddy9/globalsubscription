@@ -15,6 +15,8 @@ import { payOrderFromBalance, walletForCustomer } from "@/lib/db/resellers";
 import { clientIp } from "@/lib/ip";
 import { applyCoupon, makeOrderId, normaliseCode, priceCart, type CartLineInput, type PricedLine } from "@/lib/orders/pricing";
 import { TAGS } from "@/lib/tags";
+import { credentialsEnabled, seal } from "@/lib/credentials";
+import { purgeOldSignIns, saveSealedSignIn } from "@/lib/db/credentials";
 
 /*
  * Public actions used by the storefront. Anything a visitor sends is validated and
@@ -76,7 +78,20 @@ const orderSchema = z.object({
     phone: z.string().trim().max(30).optional(),
     country: z.string().trim().max(60).optional(),
     note: z.string().trim().max(500).optional(),
+    /** Which account to set the plan up on. Only an email is collected here — never a password. */
+    account: z.string().trim().max(160).optional(),
   }),
+  /**
+   * Sign-in details for "set up on my own account": sealed before storage, never put in messages,
+   * emails or notes (see lib/credentials.ts). Only accepted when encryption is configured.
+   */
+  signIn: z
+    .object({
+      login: z.string().trim().min(3, "Enter the email or phone you sign in with").max(120),
+      password: z.string().min(1, "Enter the account password").max(200),
+      backupCode: z.string().trim().max(120).optional(),
+    })
+    .optional(),
 });
 
 export type PlaceOrderResult =
@@ -88,7 +103,20 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your details and try again." };
   if (!(await allow(`order:${await clientIp()}`, 10, HOUR))) return { ok: false, error: "Too many orders from this connection. Please message us directly." };
 
-  const { lines, channel, customer } = parsed.data;
+  const { lines, channel, customer, signIn } = parsed.data;
+  const ownAccount = customer.account?.startsWith("Own account");
+  if (credentialsEnabled() && ownAccount && !signIn) return { ok: false, error: "Enter your account password so our team can sign in, or choose a new ready account." };
+  // Seal before anything is saved, so the plain password never sits in a variable longer than needed.
+  const sealedSignIn = credentialsEnabled() && ownAccount && signIn ? seal({ login: signIn.login, password: signIn.password, backupCode: signIn.backupCode || undefined }) : null;
+  const keepSignIn = async (orderId: string) => {
+    if (!sealedSignIn) return;
+    try {
+      await saveSealedSignIn(orderId, sealedSignIn);
+      await purgeOldSignIns();
+    } catch {
+      // The order still stands; the team can ask for the sign-in in chat.
+    }
+  };
   let priced = priceCart(lines, await pricedProducts());
   if (!priced.ok) return priced;
   const code = parsed.data.coupon ? normaliseCode(parsed.data.coupon) : "";
@@ -120,8 +148,10 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
         totalCents: priced.totalCents,
         coupon: priced.coupon,
         note: customer.note || null,
+        account: customer.account || null,
       });
       if (paid.ok) {
+        await keepSignIn(id);
         updateTag(TAGS.orders);
         confirmByEmail(settings.name, id, customer.email, priced.lines, priced.totalCents, "balance");
         return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon, paidFromBalance: true, balanceCents: paid.balanceCents };
@@ -150,8 +180,10 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
       totalCents: priced.totalCents,
       coupon: priced.coupon,
       note: customer.note || null,
+      account: customer.account || null,
     });
     if (saved.ok) {
+      await keepSignIn(id);
       updateTag(TAGS.orders);
       confirmByEmail(settings.name, id, customer.email, priced.lines, priced.totalCents, crypto ? "crypto" : "request");
       const base = { ok: true as const, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon };

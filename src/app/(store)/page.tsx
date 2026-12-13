@@ -3,12 +3,13 @@ import Link from "next/link";
 import { Marquee } from "@/components/marquee";
 import { ProductGrid, TopPicks } from "@/components/product-card";
 import { RatingSummary, ReviewList, Stars } from "@/components/reviews";
-import { CountryChecker, Price, SupportStatus } from "@/components/prefs";
+import { CountryChecker, DealPrice, Price, SupportStatus } from "@/components/prefs";
+import { Slider } from "@/components/slider";
 import { SafetySection } from "@/components/safety";
 import { SearchForm } from "@/components/site-chrome";
 import { FaqList, Icon, JsonLd, ProductArt, SectionHeading, type IconName } from "@/components/ui";
 import { CURRENCIES } from "@/config/currencies";
-import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, type Product } from "@/lib/catalog";
+import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, officialPriceCents, savingPercent, type Product } from "@/lib/catalog";
 import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
 import { getContent, getRatingsBySlug, getRecentOrderCounts, getSettings, listApprovedReviews, summarise } from "@/lib/data";
 import { faqLd, organizationLd, paths, websiteLd } from "@/lib/seo";
@@ -38,7 +39,8 @@ export default async function HomePage() {
   const picked = sorted.filter((p) => p.featured || p.heroRank);
   // Fill the grid to full rows of four with other in-stock products.
   const featured = [...picked, ...sorted.filter((p) => !p.featured && !p.heroRank && isInStock(p))].slice(0, Math.max(4, Math.ceil(Math.min(picked.length, 8) / 4) * 4));
-  const heroCards = featured.filter(isInStock).slice(0, 4);
+  // "Popular now" slider: the picks first, then every other in-stock product.
+  const heroCards = [...featured, ...sorted.filter((p) => !featured.includes(p))].filter(isInStock).slice(0, 10);
   const bestsellers = rankBestsellers(all, orderCounts);
   const reviewSummary = summarise(reviews);
   const titles = Object.fromEntries(all.map((p) => [p.slug, p.title]));
@@ -94,13 +96,12 @@ export default async function HomePage() {
 
       {/* Trust bar — only claims the business actually guarantees */}
       <section aria-label="Why customers trust us" className="border-y border-edge bg-panel/50">
-        <ul className="container-x grid grid-cols-2 gap-x-6 gap-y-5 py-6 text-sm lg:grid-cols-4">
+        <ul className="container-x grid gap-x-6 gap-y-4 py-6 text-sm sm:grid-cols-3">
           {(
             [
-              ["key", "Your own account", "No shared logins, no passwords"],
+              ["key", "On your own account", "We sign in and set it up for you"],
               ["refresh", "Full-term warranty", "Fixed, replaced or refunded per day"],
-              ["lock", "Pay after we confirm", "Secure payment link, no surprises"],
-              ["bolt", `~${settings.replyMinutes} min delivery`, "During team hours, in your time zone"],
+              ["bolt", "Ready within 6 hours", "During team hours, in your time zone"],
             ] as [IconName, string, string][]
           ).map(([icon, title, body]) => (
             <li key={title} className="flex items-start gap-3">
@@ -221,14 +222,14 @@ export default async function HomePage() {
 
       {/* How it works */}
       <section aria-labelledby="how" className="container-x pt-28">
-        <SectionHeading id="how" eyebrow="How it works" title="From cart to activated in four steps" />
+        <SectionHeading id="how" eyebrow="How it works" title="We set it up for you, in four steps" />
         <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {(
             [
-              ["search", "Pick a plan", "Choose the service and duration. See the price per month and where it works before you decide."],
-              ["chat", "Send your order", "Checkout sends your order to our team by WhatsApp, Telegram or email — whichever you prefer."],
-              ["lock", "Pay securely", "We confirm availability and send a secure payment link. Nothing is charged before you see the total."],
-              ["bolt", "Activate", "Get your activation link, code or key and apply it to your own account in a few clicks."],
+              ["search", "Pick a plan", "Choose the service and duration. You see the official price and your discount before you decide."],
+              ["chat", "Order and pay", "Enter your account's email and password (plus a backup code if it uses 2-step verification) — or ask for a brand-new ready account — and pay."],
+              ["lock", "Kept encrypted", "Your sign-in is encrypted, seen only by our team, and deleted once your order is done. Change your password afterwards."],
+              ["bolt", "Ready to use", "We activate the plan and hand the account back, ready to use — within 6 hours during team hours."],
             ] as [IconName, string, string][]
           ).map(([icon, title, body], i) => (
             <li key={title} className="card relative p-6">
@@ -288,8 +289,8 @@ export default async function HomePage() {
             </thead>
             <tbody className="divide-y divide-edge bg-panel">
               {[
-                ["Account", "Your own account", "Shared logins or “private profiles”"],
-                ["Your password", "Never requested", "Often asked for at checkout"],
+                ["Account", "Your own account, or a new one just for you", "Shared logins or “private profiles”"],
+                ["Your sign-in", "Encrypted, deleted after delivery", "Sent in plain chat and kept forever"],
                 ["Plan pricing", "Every duration priced separately", "Same price for 3, 6 or 12 months"],
                 ["Discounts", "Measured against the official price", "Inflated “was” prices"],
                 ["Stock & urgency", "Real stock status only", "“Only 3 left!” counters"],
@@ -411,28 +412,25 @@ function HeroPicks({ products }: { products: Product[] }) {
           See all →
         </Link>
       </div>
-      <ul className="grid grid-cols-2 gap-3">
-        {products.map((p, i) => {
+      <Slider label="Popular subscriptions" count={products.length}>
+        {products.map((p) => {
           const plan = cheapestPlan(p);
           return (
-            <li key={p.id} className={i % 2 === 1 ? "sm:translate-y-6" : ""}>
+            <li key={p.id} className="shrink-0 basis-[calc(50%-6px)] snap-start">
               <Link
                 href={paths.product(p.slug)}
-                className="group block rounded-[22px] border border-white/10 bg-panel/90 p-2 shadow-2xl shadow-black/50 backdrop-blur transition duration-200 hover:-translate-y-1 hover:border-lime/50"
+                className="group block h-full rounded-[22px] border border-white/10 bg-panel/90 p-2 shadow-2xl shadow-black/50 backdrop-blur transition duration-200 hover:border-lime/50"
               >
                 <ProductArt product={p} label={plan.label} />
                 <div className="px-2 pt-3 pb-1.5">
                   <span className="line-clamp-2 min-h-10 text-sm leading-tight font-semibold group-hover:text-lime">{p.title}</span>
-                  <span className="mt-1 flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] text-fg-3">{plan.label}</span>
-                    <Price cents={plan.priceCents} className="font-mono text-sm font-semibold text-lime" />
-                  </span>
+                  <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(p, plan)} pct={savingPercent(p, plan)} size="md" className="mt-1.5" />
                 </div>
               </Link>
             </li>
           );
         })}
-      </ul>
+      </Slider>
     </div>
   );
 }

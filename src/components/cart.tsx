@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { perMonthCents, savingPercent, type Product } from "@/lib/catalog/logic";
+import { officialPriceCents, perMonthCents, savingPercent, type Product } from "@/lib/catalog/logic";
 import { addToCart, clearCart, maxQtyFor, setLineQty, useCart, usePrefs } from "@/lib/client/store";
 import { formatEstimate, formatUsd } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
@@ -13,7 +13,7 @@ import { accountSummaryAction, type AccountSummary } from "@/lib/account/actions
 import { checkCouponAction, placeOrderAction, type CouponCheck } from "@/lib/store-actions";
 import { ChannelButtons, Field } from "./channels";
 import { RestockForm } from "./request-form";
-import { AvailabilityBadge, CurrencyNote, Price } from "./prefs";
+import { AvailabilityBadge, CurrencyNote, DealPrice, Price } from "./prefs";
 import { useSettings } from "./settings-provider";
 import { Icon, ProductArt } from "./ui";
 
@@ -71,7 +71,7 @@ export function PlanPicker({ product }: { product: Product }) {
                 <input type="radio" name="plan" value={p.id} checked={active} onChange={() => setPlanId(p.id)} className="sr-only" />
                 {saving && <span className="absolute -top-2.5 right-3 rounded-full bg-coral px-2 py-0.5 text-[11px] font-bold text-night">Save {saving}%</span>}
                 <span className="text-sm font-bold">{p.label}</span>
-                <Price cents={p.priceCents} className="mt-1 font-mono text-lg font-semibold" />
+                <DealPrice cents={p.priceCents} officialCents={officialPriceCents(product, p)} className="mt-1" />
                 {monthly && p.months! > 1 && (
                   <span className="text-xs text-fg-3">
                     <Price cents={monthly} />/mo
@@ -89,11 +89,13 @@ export function PlanPicker({ product }: { product: Product }) {
           <p className="text-sm text-fg-3">Total</p>
           <Price cents={plan.priceCents} className="font-display text-3xl font-bold" />
         </div>
-        {product.officialMonthlyCents && plan.months && (
+        {officialPriceCents(product, plan) && (
           <p className="text-right text-xs text-fg-3">
-            Official price {formatEstimate(product.officialMonthlyCents * plan.months, "USD", "en-US")}
+            Official price <Price cents={officialPriceCents(product, plan)!} className="font-mono line-through decoration-coral/70 decoration-2" />
             <br />
-            for {plan.label} (US list price)
+            <span className="mt-1 inline-block rounded-full bg-lime/15 px-2.5 py-1 text-xs font-bold text-lime">
+              You save <Price cents={officialPriceCents(product, plan)! - plan.priceCents} /> ({savingPercent(product, plan)}%)
+            </span>
           </p>
         )}
       </div>
@@ -218,7 +220,7 @@ function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; 
 
 /* ---------- Cart page ---------- */
 
-export function CartView({ products, crypto = false }: { products: Product[]; crypto?: boolean }) {
+export function CartView({ products, crypto = false, secureLogin = false }: { products: Product[]; crypto?: boolean; secureLogin?: boolean }) {
   const cart = useCart();
   const prefs = usePrefs();
   const settings = useSettings();
@@ -325,11 +327,11 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
     if (!form || !form.reportValidity()) return;
     const data = new FormData(form);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(get) };
     setOrderError(null);
     setPaying(true);
     try {
-      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, payWithBalance: true }).catch(() => ({
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, signIn: signInFields(get), payWithBalance: true }).catch(() => ({
         ok: false as const,
         error: "We couldn't reach the store. Check your connection and try again.",
       }));
@@ -347,11 +349,11 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
     if (!form || !form.reportValidity()) return;
     const data = new FormData(form);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(get) };
     setOrderError(null);
     setCryptoBusy(true);
     try {
-      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, payWithCrypto: true }).catch(() => ({
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, signIn: signInFields(get), payWithCrypto: true }).catch(() => ({
         ok: false as const,
         error: "We couldn't reach the store. Check your connection and try again.",
       }));
@@ -372,10 +374,10 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
   async function build(channel: Channel): Promise<string | null> {
     const data = new FormData(formRef.current!);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(get) };
     setOrderError(null);
     // The order is saved and re-priced on the server first; the message carries its number.
-    const result = await placeOrderAction({ lines: cartInput, channel, coupon: appliedCoupon?.code, customer }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+    const result = await placeOrderAction({ lines: cartInput, channel, coupon: appliedCoupon?.code, customer, signIn: signInFields(get) }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
     if (!result.ok) {
       setOrderError(result.error);
       return null;
@@ -490,6 +492,7 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
           <Field label="Your name" name="name" required autoComplete="name" />
           <Field label="Email for delivery" name="email" type="email" required autoComplete="email" />
           <Field label="WhatsApp / phone (optional)" name="phone" type="tel" autoComplete="tel" />
+          <AccountChoice secureLogin={secureLogin} />
           <div>
             <label htmlFor="f-note" className="text-sm font-semibold">
               Note (optional)
@@ -512,11 +515,93 @@ export function CartView({ products, crypto = false }: { products: Product[]; cr
           )}
           <p className="flex gap-2 text-xs leading-relaxed text-fg-3">
             <Icon name="lock" className="size-4 shrink-0" />
-            Your order is sent to our team, who confirm it and reply with a secure payment link. We never ask for your account passwords.
+            Your order is sent to our team, who confirm it and reply with a secure payment link.{" "}
+            {secureLogin ? "Account passwords go only in the encrypted fields above — never in the note or in chat messages." : "Never put a password in the note — our team arranges sign-in with you privately."}
           </p>
         </form>
       </aside>
     </div>
+  );
+}
+
+/** The checkout's "set up on" answer, as one line for the order. */
+function accountChoice(get: (k: string) => string): string {
+  return get("setup") === "new" ? "New ready account (we create one)" : `Own account: ${get("accountEmail")}`;
+}
+
+/**
+ * Sign-in details for the server only. They go to placeOrderAction, which seals them, and are
+ * never added to the customer object, so they can't end up in the WhatsApp/Telegram/email message.
+ */
+function signInFields(get: (k: string) => string): { login: string; password: string; backupCode?: string } | undefined {
+  if (get("setup") === "new" || !get("accountPassword")) return undefined;
+  return { login: get("accountEmail"), password: String(get("accountPassword")), backupCode: get("backupCode") || undefined };
+}
+
+/**
+ * Which account the team activates the plan on: the customer's own or a brand-new ready account.
+ * With `secureLogin` (encryption configured on the server) we ask for the sign-in here — email,
+ * password and a 2-step-verification backup code — so the team can sign in without an OTP.
+ * Without it, only the email is asked and the sign-in is arranged in chat.
+ */
+function AccountChoice({ secureLogin }: { secureLogin: boolean }) {
+  const [mode, setMode] = useState<"own" | "new">("own");
+  const [show, setShow] = useState(false);
+  const option = (value: "own" | "new", title: string, body: string) => (
+    <label
+      className={`flex cursor-pointer gap-3 rounded-2xl border p-3.5 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-lime ${mode === value ? "border-lime bg-lime/[0.07]" : "border-edge bg-panel-2 hover:border-edge-2"}`}
+    >
+      <input type="radio" name="setup" value={value} checked={mode === value} onChange={() => setMode(value)} className="mt-1 accent-[var(--color-lime)]" />
+      <span>
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-xs leading-relaxed text-fg-3">{body}</span>
+      </span>
+    </label>
+  );
+  return (
+    <fieldset className="grid gap-2.5">
+      <legend className="mb-2 text-sm font-semibold">
+        Where should we activate it?<span className="text-lime"> *</span>
+      </legend>
+      {option("own", "On my own account", "We sign in once, turn the plan on and sign out. Your history and settings stay.")}
+      {mode === "own" && (
+        <div className="pl-1">
+          <label htmlFor="f-accountEmail" className="text-sm font-semibold">
+            Email or phone you sign in with<span className="text-lime"> *</span>
+          </label>
+          <input id="f-accountEmail" name="accountEmail" required maxLength={120} autoComplete="off" placeholder="e.g. yourname@gmail.com" className="field mt-2" />
+          {secureLogin ? (
+            <>
+              <label htmlFor="f-accountPassword" className="mt-4 block text-sm font-semibold">
+                Account password<span className="text-lime"> *</span>
+              </label>
+              <div className="relative mt-2">
+                <input id="f-accountPassword" name="accountPassword" type={show ? "text" : "password"} required maxLength={200} autoComplete="off" spellCheck={false} className="field pr-16" />
+                <button type="button" onClick={() => setShow((v) => !v)} className="absolute inset-y-0 right-3 my-auto h-7 rounded-lg px-2 text-xs font-semibold text-fg-2 hover:text-lime">
+                  {show ? "Hide" : "Show"}
+                </button>
+              </div>
+              <label htmlFor="f-backupCode" className="mt-4 block text-sm font-semibold">
+                Backup code <span className="font-normal text-fg-3">(if the account has 2-step verification)</span>
+              </label>
+              <input id="f-backupCode" name="backupCode" maxLength={120} autoComplete="off" spellCheck={false} placeholder="e.g. 1234 5678" className="field mt-2 font-mono" />
+              <p className="mt-1.5 text-xs leading-relaxed text-fg-3">
+                A backup code lets us sign in without sending you an OTP. For Google: myaccount.google.com → Security → 2-Step Verification → Backup codes. Give us one unused code.
+              </p>
+              <p className="mt-3 flex gap-2 rounded-xl border border-lime/25 bg-lime/[0.06] p-3 text-xs leading-relaxed text-fg-2">
+                <Icon name="lock" className="size-4 shrink-0 text-lime" />
+                <span>
+                  Encrypted as soon as you send it, seen only by our team, and deleted when your order is done (7 days at most). <strong className="text-fg">Change your password after we finish.</strong>
+                </span>
+              </p>
+            </>
+          ) : (
+            <p className="mt-1.5 text-xs text-fg-3">We&apos;ll ask for the sign-in privately in chat after payment.</p>
+          )}
+        </div>
+      )}
+      {option("new", "Give me a new ready account", "Best if your account has extra security or you'd rather not share it. We create a fresh account with the plan already active.")}
+    </fieldset>
   );
 }
 

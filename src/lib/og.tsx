@@ -50,7 +50,7 @@ export function renderOg(card: OgCard): ImageResponse {
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
             <div style={{ display: "flex", gap: 14, fontSize: 24 }}>
-              {["Your own account", "No password", "Full-term warranty"].map((t) => (
+              {["Your own account", "Ready in 6 hours", "Full-term warranty"].map((t) => (
                 <div key={t} style={{ display: "flex", padding: "10px 18px", borderRadius: 999, background: "rgba(0,0,0,0.28)", color: "#ffffff" }}>
                   {t}
                 </div>

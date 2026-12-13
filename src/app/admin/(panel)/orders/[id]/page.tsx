@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, PageTitle } from "@/components/admin/kit";
 import { OrderPanel } from "@/components/admin/order-panel";
+import { SignInPanel } from "@/components/admin/sign-in-panel";
+import { purgeOldSignIns, readSealedSignIn } from "@/lib/db/credentials";
 import { cryptoPaymentForOrder } from "@/lib/db/crypto";
 import { readOrder } from "@/lib/db/ops";
 import { readSettings } from "@/lib/db/repo";
@@ -16,7 +18,8 @@ export const metadata: Metadata = { title: "Order" };
 
 export default async function OrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
-  const [order, settings, api, wallet, crypto] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id), cryptoPaymentForOrder(id)]);
+  await purgeOldSignIns();
+  const [order, settings, api, wallet, crypto, signIn] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id), cryptoPaymentForOrder(id), readSealedSignIn(id)]);
   if (!order) notFound();
   const info = statusInfo[order.status];
   const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -162,6 +165,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
                   ["Name", order.customerName],
                   ["Email", order.customerEmail],
                   ["WhatsApp / phone", order.customerPhone],
+                  ["Set up on", order.account],
                   ["Country", order.country],
                 ] as const
               ).map(([k, v]) => (
@@ -178,6 +182,14 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
               </div>
             )}
           </section>
+          {signIn && (
+            <section className="rounded-2xl border border-lime/20 bg-lime/[0.03] p-5 sm:p-6">
+              <h2 className="font-sans text-base font-bold tracking-normal">Customer sign-in details</h2>
+              <div className="mt-2">
+                <SignInPanel orderId={order.id} savedAt={signIn.createdAt} viewedAt={signIn.viewedAt} />
+              </div>
+            </section>
+          )}
         </div>
         <OrderPanel key={order.id} order={order} isApi={Boolean(api)} storeName={settings.name} reviewUrl={order.reviewToken ? absoluteUrl(`/review?t=${order.reviewToken}`) : null} />
       </div>

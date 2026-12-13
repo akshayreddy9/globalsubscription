@@ -9,7 +9,11 @@ import type { Faq } from "@/lib/catalog";
 export const homeFaqs: Faq[] = [
   {
     q: "Do I get my own account, or a shared one?",
-    a: "Your own. Every plan is activated on an account you own and control — through an activation link, a code or a licence key. We never sell shared logins and never ask for your password.",
+    a: "Your own. Our team signs in to your account and activates the plan directly on it, so your history and settings stay yours. If your account has extra security or you'd rather not share it, we give you a brand-new account with the subscription already active. We never sell shared logins.",
+  },
+  {
+    q: "How is my sign-in kept safe?",
+    a: "You enter your account's email and password (and a backup code if it has 2-step verification) at checkout. They're encrypted the moment you send them, only our team can see them, and they're deleted as soon as your order is done — after 7 days at the latest. We sign in once, activate the plan and sign out. Change your password afterwards.",
   },
   {
     q: "Which countries do you sell to?",
@@ -21,7 +25,7 @@ export const homeFaqs: Faq[] = [
   },
   {
     q: "How fast is delivery?",
-    a: "Most orders are delivered within 15 minutes during our team's working hours, which we show in your local time. Orders placed outside those hours are delivered as soon as the team is back.",
+    a: "Every order is ready within 6 hours of payment during our team's working hours, which we show in your local time — most are much quicker. Orders paid outside those hours are done as soon as the team is back.",
   },
   {
     q: "What if something stops working?",
@@ -44,10 +48,10 @@ export interface SafetyPoint {
 }
 
 export const safetyPoints: SafetyPoint[] = [
-  { icon: "key", title: "It's your account", body: "We activate the plan on an account you already own, using a link, code or key. Your history, playlists and settings stay yours." },
-  { icon: "lock", title: "We never ask for passwords", body: "No step of any order needs your password. If anyone claiming to be us asks for one, don't share it — report it to us." },
-  { icon: "refresh", title: "Covered for the whole plan", body: "If a plan stops working through no action of yours, we fix it, replace it or refund the unused days — not just for 24 hours." },
-  { icon: "shield", title: "You pay after we confirm", body: "Our team confirms availability first, then sends a secure payment link with the exact total. Nothing is charged before that." },
+  { icon: "key", title: "It's your account", body: "We activate the plan directly on an account you already own, so your history, playlists and settings stay yours. Or choose a brand-new ready account." },
+  { icon: "lock", title: "Your sign-in, encrypted", body: "The email and password you give us are encrypted, seen only by our team, used once to activate your plan and deleted when the order is done. Change your password afterwards." },
+  { icon: "refresh", title: "Covered for the whole plan", body: "If a plan stops working through no action of yours, we fix it, set it up again or refund the unused days — not just for 24 hours." },
+  { icon: "shield", title: "Ready within 6 hours", body: "Every order is set up within 6 hours of payment during team hours, and we message you the moment it's active." },
 ];
 
 export interface Policy {
@@ -65,10 +69,10 @@ export const policies: Policy[] = [
     title: "Digital Delivery Policy",
     summary: "How and when orders are delivered.",
     reviewed: false,
-    updated: "2026-11-17",
+    updated: "2026-12-13",
     sections: [
-      { heading: "How delivery works", body: ["Every product states its delivery method: an activation link, a redemption code, a licence key, or set-up by our team. Everything is delivered to your own account. Nothing is shipped physically."] },
-      { heading: "When", body: ["Each product page shows its delivery time. Our team's working hours are shown in your local time across the site. Orders received outside those hours are delivered when the team is back online.", "An order is only processed once payment has been confirmed."] },
+      { heading: "How delivery works", body: ["We don't send links, codes, keys or gift cards. Our team signs in to your own account and activates the plan directly on it, or, if you choose, gives you a brand-new account with the plan already active. Nothing is shipped physically.", "For your own account, you give us its email, password and, if it has 2-step verification, a backup code at checkout. They are encrypted on receipt, seen only by our team, used to activate the plan and deleted when the order is delivered, cancelled or refunded — after 7 days at the latest. Please change your password once we're done."] },
+      { heading: "When", body: ["Every order is ready within 6 hours of payment during team hours. Our team's working hours are shown in your local time across the site. Orders received outside those hours are delivered when the team is back online.", "An order is only processed once payment has been confirmed."] },
       { heading: "If delivery is late", body: ["If we can't deliver within the stated time, contact us with your order number and you can choose to wait or receive a full refund."] },
     ],
   },
@@ -80,8 +84,8 @@ export const policies: Policy[] = [
     updated: "2026-11-17",
     sections: [
       { heading: "Before delivery", body: ["You can cancel any order that hasn't been delivered for a full refund."] },
-      { heading: "Codes and keys", body: ["If a code or key doesn't work when you first redeem it, we replace it or refund you in full."] },
-      { heading: "Plan warranty", body: ["Plans with a duration are covered for that whole duration. If a plan stops working through no action of yours, we fix it, replace it, or refund the unused time — calculated per day."] },
+      { heading: "If we can't activate it", body: ["If we can't activate the plan on your account, we offer a new ready account with the plan on it, or a full refund."] },
+      { heading: "Plan warranty", body: ["Plans with a duration are covered for that whole duration. If a plan stops working through no action of yours, we fix it, set it up again, or refund the unused time — calculated per day."] },
       { heading: "What isn't covered", body: ["Problems caused by changes you make to the account that the product page warns against, or by breaking the provider's terms."] },
     ],
   },
@@ -92,7 +96,7 @@ export const policies: Policy[] = [
     reviewed: false,
     updated: "2026-11-17",
     sections: [
-      { heading: "What we collect", body: ["Your email address, the contact details you choose to give us (such as WhatsApp or Telegram), and your order details. We never ask for passwords to third-party services.", "Your currency choice is stored only in your own browser."] },
+      { heading: "What we collect", body: ["Your email address, the contact details you choose to give us (such as WhatsApp or Telegram), the email of the account you want upgraded, and your order details.", "If you ask us to set up your own account, its sign-in details (email, password and an optional 2-step-verification backup code). These are stored encrypted, are visible only to our team, are used only to activate your plan, and are deleted when your order is delivered, cancelled or refunded — after 7 days at the latest. They are never included in emails or chat messages.", "Your currency choice is stored only in your own browser."] },
       { heading: "Your rights", body: ["You can ask for a copy of your data or ask us to delete it by contacting support. Some order records must be kept for tax and accounting purposes."] },
     ],
   },
@@ -103,7 +107,7 @@ export const policies: Policy[] = [
     reviewed: false,
     updated: "2026-11-17",
     sections: [
-      { heading: "Who we are", body: ["We're an independent reseller of digital subscriptions and codes. We're not affiliated with the brands whose products we sell."] },
+      { heading: "Who we are", body: ["We're an independent reseller of digital subscriptions, activated on our customers' own accounts. We're not affiliated with the brands whose products we sell."] },
       { heading: "Prices", body: ["Prices are set and charged in US dollars. Local-currency prices are estimates for convenience."] },
       { heading: "Using products", body: ["Products must be used in line with the provider's own terms, including the country availability shown on the product page."] },
     ],

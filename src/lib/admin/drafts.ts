@@ -1,3 +1,4 @@
+import { SETUP_DELIVERY } from "@/lib/catalog/account-setup";
 import type { ProductInput } from "@/lib/catalog/schema";
 import type { Product } from "@/lib/catalog/types";
 
@@ -44,7 +45,7 @@ export function blankDraft(category: string): ProductDraft {
     tagline: "",
     description: [""],
     art: { from: "#2b6cff", to: "#0a0f2a", ink: "#ffffff" },
-    delivery: { method: "activation_link", time: "Usually within 15 minutes during team hours." },
+    delivery: { ...SETUP_DELIVERY },
     availability: { kind: "worldwide" },
     plans: [
       { id: "", label: "1 month", months: 1, priceCents: 499, inStock: true },

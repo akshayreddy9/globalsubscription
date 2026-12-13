@@ -345,6 +345,7 @@ export type BalanceOrder = {
   totalCents: number;
   coupon: string | null;
   note: string | null;
+  account?: string | null;
 };
 
 class CouponUsedError extends Error {}
@@ -365,9 +366,9 @@ export async function payOrderFromBalance(o: BalanceOrder): Promise<{ ok: true; 
       if (!paid.rowsAffected) throw new FundsError();
       const t = now();
       await tx.execute({
-        sql: `INSERT INTO orders (id, created_at, updated_at, status, channel, customer_name, customer_email, customer_phone, country, lines, subtotal_cents, discount_cents, total_cents, coupon, note)
-              VALUES (?, ?, ?, 'paid', 'balance', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [o.id, t, t, o.customerName, o.customerEmail.toLowerCase(), o.customerPhone, o.country, JSON.stringify(o.lines), o.subtotalCents, o.discountCents, o.totalCents, o.coupon, o.note],
+        sql: `INSERT INTO orders (id, created_at, updated_at, status, channel, customer_name, customer_email, customer_phone, country, lines, subtotal_cents, discount_cents, total_cents, coupon, note, account)
+              VALUES (?, ?, ?, 'paid', 'balance', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [o.id, t, t, o.customerName, o.customerEmail.toLowerCase(), o.customerPhone, o.country, JSON.stringify(o.lines), o.subtotalCents, o.discountCents, o.totalCents, o.coupon, o.note, o.account ?? null],
       });
       await tx.execute({ sql: "INSERT INTO wallet_payments (order_id, reseller_id, amount_cents, created_at) VALUES (?, ?, ?, ?)", args: [o.id, o.resellerId, o.totalCents, t] });
       const balanceCents = await ledger(tx, o.resellerId, -o.totalCents, "order", o.id, "Website order paid from balance");

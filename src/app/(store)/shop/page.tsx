@@ -19,7 +19,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
     <>
       <JsonLd data={breadcrumbLd([{ name: "Home", path: "/" }, { name: "All subscriptions", path: paths.shop() }])} />
       <JsonLd data={itemListLd(filterAndSort(all))} />
-      <PageHeader eyebrow="Shop" title="All subscriptions" intro="Every service we sell, delivered to your own account. Prices in your currency, availability checked for your country.">
+      <PageHeader eyebrow="Shop" title="All subscriptions" intro="Every service we sell, set up on your own account by our team. The official price and your discount are shown on every plan.">
         <div className="mb-8 max-w-xl">
           <Suspense fallback={<SearchForm size="lg" />}>
             {searchParams.then((sp) => (

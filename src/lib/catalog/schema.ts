@@ -43,7 +43,7 @@ export const productSchema = z
     tagline: z.string().trim().min(10, "Write a short one-line pitch (10+ characters)").max(200),
     description: z.array(z.string().trim().min(1).max(1500)).min(1, "Add at least one paragraph").max(12),
     art: z.object({ from: hex, to: hex, ink: hex }),
-    delivery: z.object({ method: z.enum(["activation_link", "redemption_code", "licence_key", "manual"]), time: z.string().trim().min(3).max(200) }),
+    delivery: z.object({ method: z.enum(["account_setup", "activation_link", "redemption_code", "licence_key", "manual"]), time: z.string().trim().min(3).max(200) }),
     availability: availabilitySchema,
     plans: z.array(planSchema).min(1, "Add at least one plan").max(12),
     officialMonthlyCents: z.number().int().positive().optional(),

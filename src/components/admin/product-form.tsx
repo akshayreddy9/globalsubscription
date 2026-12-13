@@ -13,7 +13,8 @@ import type { Availability, Category, DeliveryMethod } from "@/lib/catalog/types
 import { formatUsd } from "@/lib/money";
 import { Area, Card, ColorInput, ErrorNote, FaqEditor, Field, LinesEditor, Money, NumberInput, Repeater, SaveBar, Select, Text, Toggle, useEditor } from "./kit";
 
-const methods = Object.entries(deliveryLabels).map(([value, l]) => ({ value: value as DeliveryMethod, label: l.short }));
+// Only the current way of delivering is offered; older methods stay readable on saved products.
+const methods = [{ value: "account_setup" as DeliveryMethod, label: deliveryLabels.account_setup.short }];
 
 export function ProductForm({ initial, categories, allProducts, isNew }: { initial: ProductDraft; categories: Category[]; allProducts: { slug: string; title: string }[]; isNew: boolean }) {
   const router = useRouter();

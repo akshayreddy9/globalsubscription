@@ -20,10 +20,11 @@ export interface Category {
 }
 
 /**
- * How an order reaches the customer. Every method delivers to the customer's own account;
- * none of them involves collecting the customer's password.
+ * How an order reaches the customer. Everything sold now is "account_setup": our team activates
+ * the plan on the customer's own account (or a new ready account). The other values are kept only
+ * so older saved products and orders still read correctly.
  */
-export type DeliveryMethod = "activation_link" | "redemption_code" | "licence_key" | "manual";
+export type DeliveryMethod = "account_setup" | "activation_link" | "redemption_code" | "licence_key" | "manual";
 
 /** Where the service can be used. Shown on the product page and checked against the visitor's country. */
 export type Availability = { kind: "worldwide" } | { kind: "except"; countries: string[] } | { kind: "only"; countries: string[] };

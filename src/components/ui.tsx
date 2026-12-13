@@ -74,7 +74,8 @@ export function ProductArt({ product, size = "card", label }: { product: Pick<Pr
   const ink = readableInk(product.art);
   const dims = {
     mini: "size-14 rounded-xl",
-    card: "aspect-[16/10] rounded-[14px] text-base sm:text-lg",
+    // @container: the poster's text scales with its own width, so a brand name never splits mid-word on narrow cards.
+    card: "@container aspect-[16/10] rounded-[14px] text-base sm:text-lg",
     hero: "aspect-square rounded-[24px] text-3xl sm:text-4xl",
     banner: "h-24 w-full rounded-[16px] text-xl",
   }[size];
@@ -113,7 +114,7 @@ export function ProductArt({ product, size = "card", label }: { product: Pick<Pr
               </span>
             </div>
           ) : (
-            <div className="flex w-full flex-col justify-between p-[7%]">
+            <div className={`flex w-full flex-col justify-between p-[7%] ${size === "card" ? "text-[min(1em,8.6cqw)]" : ""}`}>
               <span className="self-start rounded-full border px-[0.8em] py-[0.3em] font-mono text-[0.55em] font-semibold tracking-[0.18em] uppercase backdrop-blur-sm" style={glass}>
                 {label ?? "Premium"}
               </span>

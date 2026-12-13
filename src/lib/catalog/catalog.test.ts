@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestSaving, cheapestPlan, filterAndSort, getProduct, isAvailableIn, listProducts, perMonthCents, savingPercent } from ".";
+import { bestSaving, cheapestPlan, filterAndSort, getProduct, isAvailableIn, listProducts, officialPriceCents, perMonthCents, savingPercent } from ".";
 import { categories, products } from "./seed";
 
 describe("catalog data integrity", () => {
@@ -60,8 +60,21 @@ describe("pricing helpers", () => {
   });
 
   it("uses the cheapest in-stock plan for 'from' prices", async () => {
-    const nf = (await getProduct("netflix-gift-card"))!;
-    expect(cheapestPlan(nf).id).toBe("nfx-25");
+    const yt = (await getProduct("youtube-premium"))!;
+    expect(cheapestPlan(yt).id).toBe("ytp-1");
+  });
+
+  it("shows the official price only when there's a real saving", async () => {
+    const yt = (await getProduct("youtube-premium"))!;
+    const plan = cheapestPlan(yt);
+    expect(officialPriceCents(yt, plan)).toBe(yt.officialMonthlyCents! * plan.months!);
+    expect(officialPriceCents({ ...yt, officialMonthlyCents: plan.priceCents }, plan)).toBeUndefined();
+  });
+
+  it("sells only plans set up on the customer's account — no gift cards, links or codes", async () => {
+    const all = await listProducts();
+    expect(all.some((p) => p.slug.includes("gift-card"))).toBe(false);
+    expect(all.every((p) => p.delivery.method === "account_setup")).toBe(true);
   });
 });
 
@@ -75,10 +88,10 @@ describe("availability", () => {
 });
 
 describe("filterAndSort", () => {
-  it("filters by category, method and stock", async () => {
+  it("filters by category, popular and stock", async () => {
     const all = await listProducts();
     expect(filterAndSort(all, { category: "ai-tools" }).map((p) => p.slug).sort()).toEqual(["google-ai-pro", "perplexity-pro"]);
-    expect(filterAndSort(all, { method: "manual" }).map((p) => p.slug)).toEqual(["bitdefender-total-security"]);
+    expect(filterAndSort(all, { popular: true }).every((p) => p.heroRank || p.featured)).toBe(true);
     expect(filterAndSort(all, { inStockOnly: true }).length).toBe(all.length);
   });
 
