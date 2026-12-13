@@ -180,7 +180,7 @@ export function itemListLd(products: Product[]): JsonLd {
 export function productDescription(product: Product): string {
   if (product.seoDescription) return product.seoDescription;
   const from = isInStock(product) ? ` From ${formatUsd(cheapestPlan(product).priceCents)}.` : "";
-  const full = `${product.tagline}${from} Own account, no password, full-term warranty.`;
+  const full = `${product.tagline}${from} Set up on your own account, full-term warranty.`;
   if (full.length <= 160) return full;
   return `${product.tagline}${from}`.slice(0, 160);
 }

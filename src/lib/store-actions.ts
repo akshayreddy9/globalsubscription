@@ -76,6 +76,8 @@ const orderSchema = z.object({
     phone: z.string().trim().max(30).optional(),
     country: z.string().trim().max(60).optional(),
     note: z.string().trim().max(500).optional(),
+    /** Which account to set the plan up on. Only an email is collected here — never a password. */
+    account: z.string().trim().max(160).optional(),
   }),
 });
 
@@ -120,6 +122,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
         totalCents: priced.totalCents,
         coupon: priced.coupon,
         note: customer.note || null,
+        account: customer.account || null,
       });
       if (paid.ok) {
         updateTag(TAGS.orders);
@@ -150,6 +153,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
       totalCents: priced.totalCents,
       coupon: priced.coupon,
       note: customer.note || null,
+      account: customer.account || null,
     });
     if (saved.ok) {
       updateTag(TAGS.orders);

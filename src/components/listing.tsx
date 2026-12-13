@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { deliveryLabels, filterAndSort, isSortKey, type CategorySlug, type DeliveryMethod, type ListingOptions, type Product, type SortKey } from "@/lib/catalog";
+import { filterAndSort, isSortKey, listCategories, type CategorySlug, type ListingOptions, type Product, type SortKey } from "@/lib/catalog";
+import { paths } from "@/lib/seo";
 import { ProductGrid } from "./product-card";
 import { Icon } from "./ui";
 
@@ -9,16 +10,15 @@ import { Icon } from "./ui";
  * explore filter combinations.
  */
 
-export type ListingState = Pick<ListingOptions, "sort" | "method" | "inStockOnly" | "query">;
+export type ListingState = Pick<ListingOptions, "sort" | "popular" | "inStockOnly" | "query">;
 
 export function parseListingState(sp: Record<string, string | string[] | undefined>): ListingState {
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
   const sort = one("sort");
-  const method = one("method");
   const q = one("q")?.trim().slice(0, 100);
   return {
     sort: isSortKey(sort) ? sort : undefined,
-    method: method && method in deliveryLabels ? (method as DeliveryMethod) : undefined,
+    popular: one("popular") === "1" || undefined,
     inStockOnly: one("stock") === "1" || undefined,
     query: q || undefined,
   };
@@ -29,7 +29,7 @@ function hrefFor(base: string, state: ListingState, patch: Partial<ListingState>
   const q = new URLSearchParams();
   if (next.query) q.set("q", next.query);
   if (next.sort && next.sort !== "featured") q.set("sort", next.sort);
-  if (next.method) q.set("method", next.method);
+  if (next.popular) q.set("popular", "1");
   if (next.inStockOnly) q.set("stock", "1");
   const s = q.toString();
   return s ? `${base}?${s}` : base;
@@ -43,30 +43,38 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "name", label: "A–Z" },
 ];
 
-export function Listing({ all, base, state, category }: { all: Product[]; base: string; state: ListingState; category?: CategorySlug }) {
+export async function Listing({ all, base, state, category }: { all: Product[]; base: string; state: ListingState; category?: CategorySlug }) {
   const products = filterAndSort(all, { ...state, category });
-  const methods = [...new Set(filterAndSort(all, { category }).map((p) => p.delivery.method))];
-  const pill = (active: boolean) => `chip px-3.5 py-1.5 text-sm ${active ? "border-lime bg-lime text-lime-ink" : "hover:border-edge-2 hover:text-fg"}`;
+  // Only categories that have something in them.
+  const categories = (await listCategories()).filter((c) => all.some((p) => p.category === c.slug));
+  const pill = (active: boolean) => `chip shrink-0 px-3.5 py-1.5 text-sm whitespace-nowrap ${active ? "border-lime bg-lime text-lime-ink" : "hover:border-edge-2 hover:text-fg"}`;
   const activeSort = state.sort ?? "featured";
-  const filtered = Boolean(state.method || state.inStockOnly || state.query);
+  const filtered = Boolean(state.popular || state.inStockOnly || state.query);
+  // Category chips keep the current sort and filters, but move to that category's own page.
+  const carry = { ...state, popular: undefined };
 
   return (
     <>
-      <div className="flex flex-col gap-4 py-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter">
-          <Link rel="nofollow" href={hrefFor(base, state, { method: undefined, inStockOnly: undefined })} className={pill(!state.method && !state.inStockOnly)}>
+      <div className="flex flex-col gap-3 py-6">
+        {/* One swipeable row on phones; wraps on wider screens. */}
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Browse by type">
+          <Link rel="nofollow" href={hrefFor(paths.shop(), carry, {})} className={pill(!category && !state.popular)}>
             All
           </Link>
-          {methods.map((m) => (
-            <Link key={m} rel="nofollow" href={hrefFor(base, state, { method: state.method === m ? undefined : m })} className={pill(state.method === m)}>
-              {deliveryLabels[m].short}
+          <Link rel="nofollow" href={hrefFor(paths.shop(), { ...state, popular: true }, {})} className={pill(!category && Boolean(state.popular))}>
+            ★ Popular
+          </Link>
+          {categories.map((c) => (
+            <Link key={c.slug} href={hrefFor(paths.category(c.slug), carry, {})} className={pill(category === c.slug)}>
+              {c.name}
             </Link>
           ))}
           <Link rel="nofollow" href={hrefFor(base, state, { inStockOnly: state.inStockOnly ? undefined : true })} className={pill(Boolean(state.inStockOnly))}>
-            In stock
+            {state.inStockOnly ? "✓ " : ""}In stock
           </Link>
         </div>
-        <div className="flex flex-wrap items-center gap-1 rounded-full border border-edge bg-panel p-1 text-sm" role="group" aria-label="Sort">
+        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <div className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel p-1 text-sm whitespace-nowrap" role="group" aria-label="Sort">
           {SORTS.map((s) => (
             <Link
               key={s.key}
@@ -78,6 +86,7 @@ export function Listing({ all, base, state, category }: { all: Product[]; base: 
               {s.label}
             </Link>
           ))}
+        </div>
         </div>
       </div>
       <p className="mb-5 text-sm text-fg-3">

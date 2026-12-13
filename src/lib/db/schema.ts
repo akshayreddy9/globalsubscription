@@ -1,8 +1,9 @@
-import type { Client } from "@libsql/client";
+import type { Client, InStatement } from "@libsql/client";
+import { ACCOUNT_SETUP_COPY, CATEGORY_SETUP_COPY, RETIRED_PRODUCTS, SETUP_DELIVERY, SETUP_STEPS, SETUP_WARRANTY } from "@/lib/catalog/account-setup";
 import { categories as seedCategories, products as seedProducts } from "@/lib/catalog/seed";
 import { homeFaqs, policies as seedPolicies, safetyPoints } from "@/lib/content";
 import { productSlugRedirects } from "@/lib/redirects";
-import { defaultSettings } from "@/lib/settings/schema";
+import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib/settings/schema";
 
 /*
  * Schema and first-run seed. Catalog entities are stored as JSON documents (validated by
@@ -11,7 +12,7 @@ import { defaultSettings } from "@/lib/settings/schema";
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -29,7 +30,7 @@ const TABLES = [
      customer_name TEXT NOT NULL, customer_email TEXT NOT NULL, customer_phone TEXT, country TEXT,
      lines TEXT NOT NULL, subtotal_cents INTEGER NOT NULL, discount_cents INTEGER NOT NULL DEFAULT 0,
      total_cents INTEGER NOT NULL, coupon TEXT, note TEXT, admin_note TEXT,
-     delivered_at TEXT, review_token TEXT, delivery TEXT)`,
+     delivered_at TEXT, review_token TEXT, delivery TEXT, account TEXT)`,
   `CREATE INDEX IF NOT EXISTS orders_email ON orders (customer_email)`,
   `CREATE INDEX IF NOT EXISTS orders_created ON orders (created_at)`,
   `CREATE TABLE IF NOT EXISTS reviews (
@@ -84,7 +85,7 @@ const TABLES = [
   `CREATE INDEX IF NOT EXISTS crypto_payments_order ON crypto_payments (order_id)`,
 ];
 
-const upgrades: Record<number, string[]> = {
+const upgrades: Record<number, InStatement[]> = {
   // New tables are created by TABLES above; list ALTER TABLE steps here. Fresh databases get
   // the columns from the CREATE TABLE statements and skip these.
   3: ["ALTER TABLE orders ADD COLUMN delivery TEXT"],
@@ -93,6 +94,37 @@ const upgrades: Record<number, string[]> = {
   6: ["youtube-premium", "spotify-premium", "prime-video"].map(
     (slug, i) => `UPDATE products SET data = json_set(data, '$.heroRank', ${i + 1}) WHERE slug = '${slug}' AND json_extract(data, '$.heroRank') IS NULL`,
   ),
+  // v7: the store now only sells plans set up on the customer's own account (or a new ready
+  // account) by the team — no activation links, codes, keys or gift cards. Rewrites the copy that
+  // described links/codes, hides the gift cards, and adds the order's "set up on" column.
+  7: [
+    "ALTER TABLE orders ADD COLUMN account TEXT",
+    {
+      sql: "UPDATE products SET data = json_set(data, '$.delivery', json(?), '$.steps', json(?), '$.warranty', ?)",
+      args: [JSON.stringify(SETUP_DELIVERY), JSON.stringify(SETUP_STEPS), SETUP_WARRANTY],
+    },
+    ...Object.entries(ACCOUNT_SETUP_COPY).map(([slug, c]) => ({
+      sql: "UPDATE products SET data = json_set(data, '$.description', json(?), '$.requirements', json(?), '$.faqs', json(?), '$.related', json(?)) WHERE slug = ?",
+      args: [JSON.stringify(c.description), JSON.stringify(c.requirements), JSON.stringify(c.faqs), JSON.stringify(c.related), slug],
+    })),
+    {
+      sql: `UPDATE products SET active = 0 WHERE slug IN (${RETIRED_PRODUCTS.map(() => "?").join(", ")})`,
+      args: RETIRED_PRODUCTS,
+    },
+    ...Object.entries(CATEGORY_SETUP_COPY).map(([slug, c]) => ({
+      sql: "UPDATE categories SET data = json_patch(data, ?) WHERE slug = ?",
+      args: [JSON.stringify(c), slug],
+    })),
+    {
+      sql: "UPDATE settings SET value = json_set(value, '$.homeFaqs', json(?), '$.safetyPoints', json(?)) WHERE key = 'content'",
+      args: [JSON.stringify(homeFaqs), JSON.stringify(safetyPoints)],
+    },
+    ...seedPolicies.map((p) => ({ sql: "UPDATE policies SET data = ? WHERE slug = ?", args: [JSON.stringify(p), p.slug] })),
+    {
+      sql: "UPDATE settings SET value = json_set(value, '$.about', replace(json_extract(value, '$.about'), ?, ?)) WHERE key = 'site' AND json_extract(value, '$.about') IS NOT NULL",
+      args: [OLD_ABOUT_PARAGRAPH, NEW_ABOUT_PARAGRAPH],
+    },
+  ],
 };
 
 async function currentVersion(c: Client): Promise<number> {

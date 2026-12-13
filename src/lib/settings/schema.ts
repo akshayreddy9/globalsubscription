@@ -56,6 +56,10 @@ export const siteSettingsSchema = z.object({
 
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 
+/** The About text before the switch to set-up on the customer's account; the v7 upgrade replaces it only if unedited. */
+export const OLD_ABOUT_PARAGRAPH = "Every plan we sell is activated on an account you already own — by link, code or licence key — and covered for its whole duration. Prices are shown in your currency, and our team works in real hours that we show in your time zone.";
+export const NEW_ABOUT_PARAGRAPH = "Every plan we sell is set up by our team on an account you already own — or on a new ready account if you prefer — and covered for its whole duration. Prices are shown in your currency, and our team works in real hours that we show in your time zone.";
+
 export const defaultSettings: SiteSettings = {
   name: site.name,
   tagline: site.tagline,
@@ -64,7 +68,7 @@ export const defaultSettings: SiteSettings = {
   address: "",
   about: [
     "We started this store because buying premium subscriptions abroad shouldn't mean choosing between paying full price and trusting a stranger with your password.",
-    "Every plan we sell is activated on an account you already own — by link, code or licence key — and covered for its whole duration. Prices are shown in your currency, and our team works in real hours that we show in your time zone.",
+    NEW_ABOUT_PARAGRAPH,
     "If anything isn't right, message us. A real person replies.",
   ].join("\n\n"),
   previewMode: site.previewMode,

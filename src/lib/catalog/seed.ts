@@ -1,3 +1,4 @@
+import { CATEGORY_SETUP_COPY, RETIRED_PRODUCTS, withAccountSetup } from "./account-setup";
 import type { Category, Product } from "./types";
 
 /**
@@ -12,10 +13,10 @@ const KEY = "Usually within 1 hour during team hours.";
 const WARRANTY_FULL = "Covered for the full plan duration. If the service stops working through no action of yours, we fix it, replace it, or refund the unused time.";
 const WARRANTY_CODE = "If a code doesn't work when you first redeem it, we replace it or refund you in full.";
 
-export const categories: Category[] = [
+const originalCategories: Category[] = [
   {
     slug: "streaming",
-    name: "Streaming",
+    name: "Entertainment",
     blurb: "Video and ad-free TV",
     intro: "Premium video subscriptions activated on your own account. Each plan shows its real price per month, the countries it works in and exactly how activation happens — before you pay.",
     hue: "#ff3d5a",
@@ -68,7 +69,11 @@ export const categories: Category[] = [
   },
 ];
 
-export const products: Product[] = [
+/** Categories as sold now (copy for set-up on your own account). */
+export const categories: Category[] = originalCategories.map((c) => ({ ...c, ...CATEGORY_SETUP_COPY[c.slug] }));
+
+/** As first written (with gift cards and code/link delivery); see `products` below for what's sold. */
+const originalProducts: Product[] = [
   {
     id: "p_ytp",
     slug: "youtube-premium",
@@ -374,3 +379,6 @@ export const products: Product[] = [
     updatedAt: "2026-11-15",
   },
 ];
+
+/** What's sold now: no gift cards, and every product is set up on the customer's own account. */
+export const products: Product[] = originalProducts.filter((p) => !RETIRED_PRODUCTS.includes(p.slug)).map(withAccountSetup);

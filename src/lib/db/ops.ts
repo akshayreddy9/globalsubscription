@@ -44,6 +44,8 @@ export interface Order {
   reviewToken: string | null;
   /** What was delivered (activation link, code…). Shown to resellers through the API. */
   delivery: string | null;
+  /** Which account to set the plan up on: "Own account: name@example.com" or "New ready account". */
+  account: string | null;
 }
 
 type OrderRow = Record<string, unknown>;
@@ -69,10 +71,11 @@ function toOrder(r: OrderRow): Order {
     deliveredAt: (r.delivered_at as string | null) ?? null,
     reviewToken: (r.review_token as string | null) ?? null,
     delivery: (r.delivery as string | null) ?? null,
+    account: (r.account as string | null) ?? null,
   };
 }
 
-export type NewOrder = Pick<Order, "id" | "channel" | "customerName" | "customerEmail" | "customerPhone" | "country" | "lines" | "subtotalCents" | "discountCents" | "totalCents" | "coupon" | "note">;
+export type NewOrder = Pick<Order, "id" | "channel" | "customerName" | "customerEmail" | "customerPhone" | "country" | "lines" | "subtotalCents" | "discountCents" | "totalCents" | "coupon" | "note"> & { account?: string | null };
 
 /**
  * Saves an order. A coupon use is reserved first with a conditional update (so two customers
@@ -87,9 +90,9 @@ export async function insertOrder(o: NewOrder): Promise<{ ok: true } | { ok: fal
     if (res.changes === 0) return { ok: false, reason: "coupon_used_up" };
   }
   statements.push({
-    sql: `INSERT INTO orders (id, created_at, updated_at, status, channel, customer_name, customer_email, customer_phone, country, lines, subtotal_cents, discount_cents, total_cents, coupon, note)
-          VALUES (?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [o.id, t, t, o.channel, o.customerName, o.customerEmail.toLowerCase(), o.customerPhone, o.country, JSON.stringify(o.lines), o.subtotalCents, o.discountCents, o.totalCents, o.coupon, o.note],
+    sql: `INSERT INTO orders (id, created_at, updated_at, status, channel, customer_name, customer_email, customer_phone, country, lines, subtotal_cents, discount_cents, total_cents, coupon, note, account)
+          VALUES (?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [o.id, t, t, o.channel, o.customerName, o.customerEmail.toLowerCase(), o.customerPhone, o.country, JSON.stringify(o.lines), o.subtotalCents, o.discountCents, o.totalCents, o.coupon, o.note, o.account ?? null],
   });
   try {
     await batch(statements);

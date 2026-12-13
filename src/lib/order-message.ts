@@ -13,6 +13,8 @@ export interface Customer {
   phone?: string;
   country?: string;
   note?: string;
+  /** "Own account: name@example.com" or "New ready account". */
+  account?: string;
 }
 
 export function cartTotalCents(lines: ResolvedLine[]): number {
@@ -38,6 +40,7 @@ export function buildOrderMessage(lines: ResolvedLine[], customer: Customer, est
     `Email: ${customer.email}`,
     customer.phone ? `WhatsApp/phone: ${customer.phone}` : null,
     customer.country ? `Country: ${customer.country}` : null,
+    customer.account ? `Set up on: ${customer.account}` : null,
     customer.note ? `Note: ${customer.note}` : null,
     "",
     "Please confirm availability and send a payment link.",

@@ -162,6 +162,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
                   ["Name", order.customerName],
                   ["Email", order.customerEmail],
                   ["WhatsApp / phone", order.customerPhone],
+                  ["Set up on", order.account],
                   ["Country", order.country],
                 ] as const
               ).map(([k, v]) => (

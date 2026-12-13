@@ -37,6 +37,14 @@ export function savingPercent(product: Product, plan: Plan): number | undefined 
   return pct >= 5 ? pct : undefined;
 }
 
+/**
+ * The provider's official price for the same plan (official monthly × months), shown struck through
+ * next to ours. Only when there's a real saving, so we never show a "discount" that isn't one.
+ */
+export function officialPriceCents(product: Product, plan: Plan): number | undefined {
+  return savingPercent(product, plan) && product.officialMonthlyCents && plan.months ? product.officialMonthlyCents * plan.months : undefined;
+}
+
 /** Best saving across a product's in-stock plans, for "save up to" labels. */
 export function bestSaving(product: Product): number | undefined {
   const values = product.plans.filter((p) => p.inStock).map((p) => savingPercent(product, p) ?? 0);
@@ -51,6 +59,10 @@ export function isAvailableIn(availability: Availability, country: string): bool
 }
 
 export const deliveryLabels: Record<DeliveryMethod, { short: string; long: string }> = {
+  account_setup: {
+    short: "Set up on your account",
+    long: "Our team signs in to your own account and activates the plan for you — or gives you a brand-new account with it already active. Your sign-in is shared privately in chat, never on this site.",
+  },
   activation_link: { short: "Activation link", long: "We send a one-time link. You open it while signed in to your own account — no password needed." },
   redemption_code: { short: "Redeem code", long: "We send a code. You redeem it on the provider's website or app, on your own account." },
   licence_key: { short: "Licence key", long: "We send a genuine licence key that you activate on your own account." },
@@ -64,7 +76,8 @@ export type SortKey = "featured" | "price-asc" | "price-desc" | "saving" | "name
 export interface ListingOptions {
   category?: CategorySlug;
   sort?: SortKey;
-  method?: DeliveryMethod;
+  /** Only the owner's picks: hero products and featured ones. */
+  popular?: boolean;
   inStockOnly?: boolean;
   query?: string;
 }
@@ -92,7 +105,7 @@ export function filterAndSort(all: Product[], opts: ListingOptions = {}): Produc
   const result = all.filter(
     (p) =>
       (!opts.category || p.category === opts.category) &&
-      (!opts.method || p.delivery.method === opts.method) &&
+      (!opts.popular || Boolean(p.heroRank || p.featured)) &&
       (!opts.inStockOnly || isInStock(p)) &&
       (!opts.query || matchesQuery(p, opts.query)),
   );

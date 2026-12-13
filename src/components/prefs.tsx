@@ -25,6 +25,38 @@ export function Price({ cents, className = "" }: { cents: number; className?: st
   );
 }
 
+/**
+ * Our price with the provider's official price struck through and the discount, e.g.
+ * ~~$13.99~~ $4.99 −64%. Falls back to a plain price when there's no verified official price.
+ */
+export function DealPrice({
+  cents,
+  officialCents,
+  pct,
+  size = "md",
+  className = "",
+}: {
+  cents: number;
+  officialCents?: number;
+  pct?: number;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}) {
+  const main = { sm: "text-sm", md: "text-xl", lg: "text-2xl" }[size];
+  const old = { sm: "text-[11px]", md: "text-xs", lg: "text-sm" }[size];
+  return (
+    <span className={`inline-flex flex-col ${className}`}>
+      {officialCents && (
+        <span className={`flex items-center gap-1.5 ${old}`}>
+          <Price cents={officialCents} className="font-mono whitespace-nowrap text-fg-3 line-through decoration-coral/70 decoration-2" />
+          {pct && <span className="rounded-full bg-coral/15 px-1.5 py-px text-[10px] font-extrabold whitespace-nowrap text-coral">−{pct}%</span>}
+        </span>
+      )}
+      <Price cents={cents} className={`font-mono font-semibold whitespace-nowrap text-lime ${main}`} />
+    </span>
+  );
+}
+
 /** Explains that non-USD prices are estimates. Renders nothing for USD shoppers. */
 export function CurrencyNote({ cents }: { cents?: number }) {
   const { currency } = usePrefs();

@@ -6,6 +6,7 @@ import { PlanPicker } from "@/components/cart";
 import { AvailabilityList, Price } from "@/components/prefs";
 import { ProductGrid } from "@/components/product-card";
 import { Breadcrumbs, FaqList, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
+import { SETUP_FAQS } from "@/lib/catalog/account-setup";
 import { deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts, perMonthCents, savingPercent, type Product } from "@/lib/catalog";
 import { RatingSummary, ReviewList } from "@/components/reviews";
 import { getRecentOrderCounts, getSettings, listApprovedReviews, summarise } from "@/lib/data";
@@ -52,7 +53,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
     <div className="container-x pt-8">
       <JsonLd data={breadcrumbLd(crumbs)} />
       <JsonLd data={productLd(product, category, settings, reviews)} />
-      <JsonLd data={faqLd([...product.faqs, ...category.faqs])} />
+      <JsonLd data={faqLd([...product.faqs, ...SETUP_FAQS, ...category.faqs])} />
       <Breadcrumbs items={crumbs.map((c, i) => ({ name: c.name, href: i < crumbs.length - 1 ? c.path : undefined }))} />
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_460px] lg:gap-x-12 lg:gap-y-14">
@@ -68,10 +69,10 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:mt-5">
             {(
               [
-                ["key", "Account", "Your own"],
-                ["bolt", "Delivery", delivery.short],
+                ["key", "Account", "Yours or a new one"],
+                ["bolt", "Ready in", "Within 6 hours"],
                 ["refresh", "Warranty", "Full term"],
-                ["lock", "Password", "Never needed"],
+                ["lock", "Your sign-in", "Private chat only"],
               ] as [IconName, string, string][]
             ).map(([icon, k, v]) => (
               <li key={k} className="card flex items-center gap-3 p-3.5">
@@ -174,9 +175,9 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             </Link>
           </Section>
 
-          {[...product.faqs, ...category.faqs].length > 0 && (
+          {[...product.faqs, ...SETUP_FAQS, ...category.faqs].length > 0 && (
             <Section title="Questions">
-              <FaqList faqs={[...product.faqs, ...category.faqs]} />
+              <FaqList faqs={[...product.faqs, ...SETUP_FAQS, ...category.faqs]} />
             </Section>
           )}
 

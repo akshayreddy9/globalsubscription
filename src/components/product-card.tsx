@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { bestSaving, cheapestPlan, deliveryLabels, isInStock, perMonthCents, type Availability, type Product } from "@/lib/catalog";
+import { bestSaving, cheapestPlan, isInStock, officialPriceCents, perMonthCents, savingPercent, type Availability, type Product } from "@/lib/catalog";
 import { getRatingsBySlug, type ReviewSummary } from "@/lib/data";
 import { paths } from "@/lib/seo";
-import { Price } from "./prefs";
+import { DealPrice, Price } from "./prefs";
 import { Stars } from "./reviews";
 import { Icon, ProductArt } from "./ui";
 
@@ -25,7 +25,7 @@ export function ProductCard({ product, rating }: { product: Product; rating?: Re
       style={hero ? heroGlow(product) : undefined}
     >
       <div className="relative">
-        <ProductArt product={product} label={deliveryLabels[product.delivery.method].short} />
+        <ProductArt product={product} label={plan.label} />
         {/* Badges sit top-right so they never cover the logo and brand name at the bottom of the art. */}
         <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
           {hero && !product.badge && (
@@ -54,7 +54,7 @@ export function ProductCard({ product, rating }: { product: Product; rating?: Re
         <div className="mt-auto flex items-end justify-between gap-3 pt-5">
           <div>
             <span className="block text-[11px] font-semibold tracking-wide text-fg-3 uppercase">From</span>
-            <Price cents={plan.priceCents} className="font-mono text-xl font-semibold" />
+            <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(product, plan)} pct={savingPercent(product, plan)} />
             {monthly && monthly < plan.priceCents && (
               <span className="block text-xs text-fg-3">
                 as low as <Price cents={monthly} />
@@ -110,7 +110,7 @@ export async function TopPicks({ products }: { products: Product[] }) {
             <article className="group relative flex h-full flex-col overflow-hidden rounded-[26px] bg-panel p-3 transition duration-300 hover:-translate-y-1" style={heroGlow(p)}>
               <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 -z-0 size-72 -translate-x-1/2 rounded-full opacity-25 blur-3xl transition-opacity duration-300 group-hover:opacity-40" style={{ background: p.art.from }} />
               <div className="relative">
-                <ProductArt product={p} label={deliveryLabels[p.delivery.method].short} />
+                <ProductArt product={p} label={plan.label} />
                 <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-lime px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-lime-ink uppercase shadow-lg shadow-black/30">
                   <StarGlyph /> #{i + 1} pick
                 </span>
@@ -132,7 +132,7 @@ export async function TopPicks({ products }: { products: Product[] }) {
                 <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-4 pt-6">
                   <div>
                     <span className="block text-[11px] font-semibold tracking-wide text-fg-3 uppercase">From</span>
-                    <Price cents={plan.priceCents} className="font-mono text-2xl font-semibold whitespace-nowrap text-lime" />
+                    <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(p, plan)} pct={savingPercent(p, plan)} size="lg" />
                     {saving && <span className="block text-xs font-semibold text-coral">Save up to {saving}%</span>}
                   </div>
                   <span className="btn btn-primary pointer-events-none text-sm whitespace-nowrap">

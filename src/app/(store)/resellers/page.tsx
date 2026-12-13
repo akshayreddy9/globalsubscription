@@ -92,7 +92,7 @@ export default async function ResellersPage() {
             <div className="card grid gap-2 p-5 text-sm text-fg-2">
               <h3 className="font-semibold text-fg">Good to know</h3>
               <p>
-                <strong className="text-fg">link</strong> is the customer&apos;s account email (or your own order reference) — it tells us who to activate. We never ask for anyone&apos;s password.
+                <strong className="text-fg">link</strong> is the customer&apos;s account email (or your own order reference) — it tells us whose account to set up. Never put a password in it: we arrange sign-in with you privately.
               </p>
               <p>
                 <strong className="text-fg">rate</strong> is the price per 1000, the format reseller panels expect. One unit is one subscription, so the price per order is in <strong className="text-fg">price</strong> (rate ÷ 1000).
