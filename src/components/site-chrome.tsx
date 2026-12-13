@@ -4,7 +4,7 @@ import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
 import { getSettings, listPolicies } from "@/lib/data";
 import { paths } from "@/lib/seo";
 import { CartButton } from "./cart";
-import { PrefsPicker, SupportStatus } from "./prefs";
+import { CurrencyPicker, SupportStatus } from "./prefs";
 import { Icon, Logo } from "./ui";
 
 import { SearchForm } from "./instant-search";
@@ -61,7 +61,7 @@ export async function SiteHeader() {
             <Link href={paths.shop()} aria-label="Search subscriptions" className="grid size-10 place-items-center rounded-full border border-edge bg-panel md:hidden">
               <Icon name="search" className="size-4" />
             </Link>
-            <PrefsPicker />
+            <CurrencyPicker />
             <CartButton />
           </div>
         </div>

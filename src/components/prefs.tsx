@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useSyncExternalStore } from "react";
-import { COUNTRIES, countryName, currencyForCountry, isCountryCode } from "@/config/countries";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { COUNTRIES, countryName, isCountryCode, type CountryCode } from "@/config/countries";
 import { CURRENCIES, isCurrencyCode } from "@/config/currencies";
 import { isAvailableIn, type Availability } from "@/lib/catalog/logic";
 import { setPrefs, usePrefs } from "@/lib/client/store";
@@ -38,124 +38,57 @@ export function CurrencyNote({ cents }: { cents?: number }) {
   );
 }
 
-/* ---------- Country & currency picker ---------- */
+/* ---------- Currency picker ---------- */
 
-function useCountryOptions() {
-  return useMemo(() => COUNTRIES.map((c) => ({ code: c, name: countryName(c) })).sort((a, b) => a.name.localeCompare(b.name)), []);
-}
+const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
 
-export function PrefsPicker() {
-  const prefs = usePrefs();
-  const ref = useRef<HTMLDialogElement>(null);
-  const countries = useCountryOptions();
-  const label = prefs.country ? countryName(prefs.country) : "Worldwide";
-
+/** One tap to change the display currency: a native select styled as a pill (works well on phones). */
+export function CurrencyPicker() {
+  const { currency } = usePrefs();
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => ref.current?.showModal()}
-        className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-edge bg-panel px-3 text-xs font-semibold text-fg-2 hover:border-edge-2 hover:text-fg"
+    <label className="relative flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-edge bg-panel pr-2.5 pl-3 text-xs font-semibold text-fg-2 focus-within:border-lime hover:border-edge-2 hover:text-fg">
+      <Icon name="globe" className="size-4 text-lime" />
+      <span className="font-mono">{currency}</span>
+      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="size-3.5 text-fg-3">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+      <select
+        aria-label="Show prices in"
+        value={currency}
+        onChange={(e) => {
+          const next = e.currentTarget.value;
+          if (isCurrencyCode(next)) setPrefs({ currency: next });
+        }}
+        className="absolute inset-0 cursor-pointer appearance-none opacity-0"
       >
-        <Icon name="globe" className="size-4 text-lime" />
-        {/* Icon + currency only on small phones, so the header never overflows. */}
-        <span className="hidden max-w-28 truncate sm:inline">{label}</span>
-        <span className="hidden text-fg-3 sm:inline">·</span>
-        <span className="font-mono">{prefs.currency}</span>
-        <span className="sr-only">
-          {label} — change country and currency
-        </span>
-      </button>
-      <dialog ref={ref} className="m-auto w-[min(92vw,26rem)] rounded-[var(--radius-card)] border border-edge-2 bg-panel p-0 text-fg backdrop:bg-black/70 backdrop:backdrop-blur-sm">
-        <form
-          method="dialog"
-          className="p-6"
-          onSubmit={(e) => {
-            const data = new FormData(e.currentTarget);
-            const country = data.get("country");
-            const currency = data.get("currency");
-            setPrefs({ country: isCountryCode(country) ? country : null, currency: isCurrencyCode(currency) ? currency : "USD" });
-          }}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-semibold">Your country & currency</h2>
-              <p className="mt-1 text-sm text-fg-2">We use your country to check which services work for you.</p>
-            </div>
-            <button type="submit" value="cancel" formNoValidate aria-label="Close" className="rounded-full p-1 text-fg-3 hover:text-fg">
-              <Icon name="x" />
-            </button>
-          </div>
-          <label className="mt-6 block text-sm font-semibold" htmlFor="pref-country">
-            Country
-          </label>
-          <select
-            id="pref-country"
-            name="country"
-            defaultValue={prefs.country ?? ""}
-            key={`c-${prefs.country}`}
-            className="field mt-2"
-            onChange={(e) => {
-              const select = e.currentTarget.form?.elements.namedItem("currency") as HTMLSelectElement | null;
-              if (select && isCountryCode(e.currentTarget.value)) select.value = currencyForCountry(e.currentTarget.value);
-            }}
-          >
-            <option value="">Other / prefer not to say</option>
-            {countries.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <label className="mt-4 block text-sm font-semibold" htmlFor="pref-currency">
-            Show prices in
-          </label>
-          <select id="pref-currency" name="currency" defaultValue={prefs.currency} key={`k-${prefs.currency}`} className="field mt-2">
-            {CURRENCIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code}
-                {c.code === "USD" ? " — US dollar (checkout currency)" : ""}
-              </option>
-            ))}
-          </select>
-          <p className="mt-3 text-xs text-fg-3">All orders are charged in USD. Other currencies are estimates.</p>
-          <button type="submit" className="btn btn-primary mt-6 w-full">
-            Save
-          </button>
-        </form>
-      </dialog>
-    </>
+        {CURRENCIES.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.code} — {currencyNames.of(c.code) ?? c.code}
+            {c.code === "USD" ? " (checkout currency)" : ""}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
 /* ---------- Availability ---------- */
 
+/** Where a service works, without asking for the visitor's country. */
 export function AvailabilityBadge({ availability, compact = false }: { availability: Availability; compact?: boolean }) {
-  const { country } = usePrefs();
-  if (!country) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-fg-2">
-        <Icon name="globe" className="size-4 text-fg-3" />
-        {availability.kind === "worldwide" ? "Works worldwide" : "Choose your country (top of page) to check availability"}
-      </p>
-    );
-  }
-  const ok = isAvailableIn(availability, country);
-  const name = countryName(country);
+  const text =
+    availability.kind === "worldwide"
+      ? "Works worldwide"
+      : availability.kind === "except"
+        ? `Works almost everywhere (not in ${availability.countries.length} ${availability.countries.length === 1 ? "country" : "countries"})`
+        : `Works in ${availability.countries.length} ${availability.countries.length === 1 ? "country" : "countries"}`;
   return (
-    <p className={`flex items-center gap-2 text-sm font-semibold ${ok ? "text-good" : "text-bad"}`}>
-      <span className={`grid size-5 place-items-center rounded-full ${ok ? "bg-good/15" : "bg-bad/15"}`}>
-        <Icon name={ok ? "check" : "x"} className="size-3" />
-      </span>
-      {ok ? `Works in ${name}` : `Not available in ${name}`}
-      {!compact && !ok && <span className="font-normal text-fg-3">— see where it works below</span>}
+    <p className="flex items-center gap-2 text-sm text-fg-2">
+      <Icon name="globe" className="size-4 text-fg-3" />
+      {text}
+      {!compact && availability.kind !== "worldwide" && <span className="text-fg-3">— see the list below</span>}
     </p>
   );
-}
-
-export function useAvailableHere(availability: Availability): boolean | null {
-  const { country } = usePrefs();
-  return country ? isAvailableIn(availability, country) : null;
 }
 
 export function AvailabilityList({ availability }: { availability: Availability }) {
@@ -169,11 +102,10 @@ export function AvailabilityList({ availability }: { availability: Availability 
   );
 }
 
-/** Homepage widget: pick a country, see how many services work there. */
+/** Homepage widget: pick a country, see how many services work there. Nothing is saved. */
 export function CountryChecker({ products }: { products: { slug: string; title: string; availability: Availability }[] }) {
-  const prefs = usePrefs();
-  const countries = useCountryOptions();
-  const country = prefs.country;
+  const [country, setCountry] = useState<CountryCode | null>(null);
+  const countries = useMemo(() => COUNTRIES.map((c) => ({ code: c, name: countryName(c) })).sort((a, b) => a.name.localeCompare(b.name)), []);
   const available = country ? products.filter((p) => isAvailableIn(p.availability, country)) : products;
 
   return (
@@ -186,7 +118,7 @@ export function CountryChecker({ products }: { products: { slug: string; title: 
         value={country ?? ""}
         onChange={(e) => {
           const value = e.currentTarget.value;
-          setPrefs({ country: isCountryCode(value) ? value : null, currency: isCountryCode(value) ? currencyForCountry(value) : prefs.currency });
+          setCountry(isCountryCode(value) ? value : null);
         }}
         className="field mt-2 h-12 text-base"
       >

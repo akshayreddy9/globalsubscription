@@ -1,6 +1,6 @@
 import { isCurrencyCode, type CurrencyCode } from "./currencies";
 
-/** Countries offered in the country picker (ISO 3166-1 alpha-2). Names come from Intl.DisplayNames. */
+/** Countries offered in the home page country checker (ISO 3166-1 alpha-2). Names come from Intl.DisplayNames. */
 export const COUNTRIES = [
   "US", "GB", "CA", "AU", "NZ", "IE", "IN", "PK", "BD", "LK", "NP", "AE", "SA", "QA", "KW", "OM", "BH", "EG", "MA", "TR",
   "IL", "SG", "MY", "ID", "PH", "TH", "VN", "JP", "KR", "HK", "TW", "CN", "DE", "FR", "ES", "IT", "NL", "BE", "PT", "AT",
