@@ -45,7 +45,7 @@ export interface Product {
   category: CategorySlug;
   tagline: string;
   description: string[];
-  /** Brand-adjacent colours for the product's poster art. Text only — no third-party logos. */
+  /** Brand-adjacent colours for the product's poster art (the logo comes from brand-logo.ts). */
   art: { from: string; to: string; ink: string };
   delivery: { method: DeliveryMethod; time: string };
   availability: Availability;

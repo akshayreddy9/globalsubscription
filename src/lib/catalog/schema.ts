@@ -4,7 +4,7 @@ import type { Product } from "./types";
 /*
  * Validation for everything edited in the admin panel. The rules mirror the store's honesty
  * commitments: every duration priced separately and rising with length, prices as integer
- * cents, no third-party logos (art is colours only).
+ * cents. Art is colours only; brand logos are matched by name in brand-logo.ts.
  */
 
 export const slugSchema = z

@@ -60,7 +60,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           <div className="mx-auto max-w-md max-lg:hidden lg:mx-0 lg:max-w-none">
             <div className="relative">
               <div aria-hidden className="absolute inset-6 -z-10 rounded-full opacity-40 blur-3xl" style={{ background: product.art.from }} />
-              <div className="[&>div]:aspect-[16/10] [&>div]:rounded-[28px] [&>div]:text-4xl sm:[&>div]:text-6xl">
+              <div className="[&>div]:aspect-[16/10] [&>div]:rounded-[28px] [&>div]:text-3xl xl:[&>div]:text-4xl">
                 <ProductArt product={product} size="hero" label={category.name} />
               </div>
             </div>
