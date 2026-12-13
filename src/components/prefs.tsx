@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { COUNTRIES, countryName, isCountryCode, type CountryCode } from "@/config/countries";
 import { CURRENCIES, isCurrencyCode } from "@/config/currencies";
 import { isAvailableIn, type Availability } from "@/lib/catalog/logic";
@@ -42,33 +42,128 @@ export function CurrencyNote({ cents }: { cents?: number }) {
 
 const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
 
-/** One tap to change the display currency: a native select styled as a pill (works well on phones). */
+/**
+ * One tap to change the display currency. A custom listbox (not the browser's native menu) so the
+ * open list matches the site: dark panel, lime highlight. Keyboard: arrows, Home/End, Enter, Escape.
+ */
 export function CurrencyPicker() {
   const { currency } = usePrefs();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const listId = useId();
+
+  const openList = () => {
+    setActive(Math.max(0, CURRENCIES.findIndex((c) => c.code === currency)));
+    setOpen(true);
+  };
+  const close = (focusButton = true) => {
+    setOpen(false);
+    if (focusButton) buttonRef.current?.focus();
+  };
+  const choose = (code: string) => {
+    if (isCurrencyCode(code)) setPrefs({ currency: code });
+    close();
+  };
+
+  // Close on outside click; focus the list and keep the active option in view while open.
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) close(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+  useEffect(() => {
+    if (open) listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
+
+  const onListKey = (e: React.KeyboardEvent) => {
+    const last = CURRENCIES.length - 1;
+    const moves: Record<string, number> = { ArrowDown: Math.min(last, active + 1), ArrowUp: Math.max(0, active - 1), Home: 0, End: last };
+    if (e.key in moves) {
+      e.preventDefault();
+      setActive(moves[e.key]);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      choose(CURRENCIES[active].code);
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      if (e.key === "Escape") e.preventDefault();
+      close(e.key === "Escape");
+    } else if (/^[a-z]$/i.test(e.key)) {
+      // Type a letter to jump to the next currency starting with it.
+      const k = e.key.toUpperCase();
+      const order = [...CURRENCIES.slice(active + 1), ...CURRENCIES.slice(0, active + 1)];
+      const hit = order.find((c) => c.code.startsWith(k));
+      if (hit) setActive(CURRENCIES.indexOf(hit));
+    }
+  };
+
   return (
-    <label className="relative flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-edge bg-panel pr-2.5 pl-3 text-xs font-semibold text-fg-2 focus-within:border-lime hover:border-edge-2 hover:text-fg">
-      <Icon name="globe" className="size-4 text-lime" />
-      <span className="font-mono">{currency}</span>
-      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="size-3.5 text-fg-3">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
-      <select
-        aria-label="Show prices in"
-        value={currency}
-        onChange={(e) => {
-          const next = e.currentTarget.value;
-          if (isCurrencyCode(next)) setPrefs({ currency: next });
+    <div ref={rootRef} className="relative shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-label={`Prices shown in ${currency}. Change currency`}
+        onClick={() => (open ? close() : openList())}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            openList();
+          }
         }}
-        className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+        className={`flex h-10 items-center gap-1.5 rounded-full border bg-panel pr-2.5 pl-3 text-xs font-semibold transition hover:border-edge-2 hover:text-fg ${open ? "border-lime text-fg" : "border-edge text-fg-2"}`}
       >
-        {CURRENCIES.map((c) => (
-          <option key={c.code} value={c.code}>
-            {c.code} — {currencyNames.of(c.code) ?? c.code}
-            {c.code === "USD" ? " (checkout currency)" : ""}
-          </option>
-        ))}
-      </select>
-    </label>
+        <Icon name="globe" className="size-4 text-lime" />
+        <span className="font-mono">{currency}</span>
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className={`size-3.5 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge-2 bg-panel shadow-2xl shadow-black/60">
+          <p className="border-b border-edge px-4 py-3 text-xs text-fg-3">Show prices in · checkout is in USD</p>
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            tabIndex={-1}
+            aria-label="Currency"
+            aria-activedescendant={`${listId}-${active}`}
+            onKeyDown={onListKey}
+            className="max-h-80 overflow-y-auto overscroll-contain p-1.5 outline-none [scrollbar-width:thin]"
+          >
+            {CURRENCIES.map((c, i) => {
+              const selected = c.code === currency;
+              return (
+                <li
+                  key={c.code}
+                  id={`${listId}-${i}`}
+                  data-index={i}
+                  role="option"
+                  aria-selected={selected}
+                  onPointerEnter={() => setActive(i)}
+                  onClick={() => choose(c.code)}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${i === active ? "bg-panel-2 text-fg" : "text-fg-2"}`}
+                >
+                  <span className={`w-10 font-mono text-xs font-semibold ${selected ? "text-lime" : "text-fg"}`}>{c.code}</span>
+                  <span className="min-w-0 flex-1 truncate">{currencyNames.of(c.code) ?? c.code}</span>
+                  {c.code === "USD" && <span className="rounded-full bg-lime/15 px-2 py-0.5 text-[10px] font-bold text-lime uppercase">Checkout</span>}
+                  {selected && <Icon name="check" className="size-4 shrink-0 text-lime" />}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
