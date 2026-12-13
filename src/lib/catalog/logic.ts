@@ -82,6 +82,11 @@ function matchesQuery(p: Product, query: string): boolean {
     .every((t) => haystack.includes(t));
 }
 
+/** Hero products first, by their rank; everything else after (Infinity). */
+export function heroOrder(p: Product): number {
+  return p.heroRank ?? Number.POSITIVE_INFINITY;
+}
+
 /** Pure so it can be unit-tested and shared by the shop, category and search views. */
 export function filterAndSort(all: Product[], opts: ListingOptions = {}): Product[] {
   const result = all.filter(
@@ -93,7 +98,7 @@ export function filterAndSort(all: Product[], opts: ListingOptions = {}): Produc
   );
   const price = (p: Product) => cheapestPlan(p).priceCents;
   const cmp: Record<SortKey, (a: Product, b: Product) => number> = {
-    featured: (a, b) => Number(b.featured) - Number(a.featured) || Number(isInStock(b)) - Number(isInStock(a)) || a.title.localeCompare(b.title),
+    featured: (a, b) => heroOrder(a) - heroOrder(b) || Number(b.featured) - Number(a.featured) || Number(isInStock(b)) - Number(isInStock(a)) || a.title.localeCompare(b.title),
     "price-asc": (a, b) => price(a) - price(b),
     "price-desc": (a, b) => price(b) - price(a),
     saving: (a, b) => (bestSaving(b) ?? 0) - (bestSaving(a) ?? 0),

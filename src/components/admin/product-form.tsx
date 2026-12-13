@@ -11,7 +11,7 @@ import { slugify } from "@/lib/catalog/schema";
 import { deliveryLabels } from "@/lib/catalog/logic";
 import type { Availability, Category, DeliveryMethod } from "@/lib/catalog/types";
 import { formatUsd } from "@/lib/money";
-import { Area, Card, ColorInput, ErrorNote, FaqEditor, Field, LinesEditor, Money, Repeater, SaveBar, Select, Text, Toggle, useEditor } from "./kit";
+import { Area, Card, ColorInput, ErrorNote, FaqEditor, Field, LinesEditor, Money, NumberInput, Repeater, SaveBar, Select, Text, Toggle, useEditor } from "./kit";
 
 const methods = Object.entries(deliveryLabels).map(([value, l]) => ({ value: value as DeliveryMethod, label: l.short }));
 
@@ -73,6 +73,17 @@ export function ProductForm({ initial, categories, allProducts, isNew }: { initi
             <Text label="Card badge (optional)" value={d.badge ?? ""} max={20} error={errors.badge} onChange={(v) => set("badge", v)} placeholder="e.g. Bestseller, New" />
             <Toggle checked={d.featured} onChange={(v) => set("featured", v)} label="Featured" description="Shown on the homepage" />
             <Toggle checked={d.active} onChange={(v) => set("active", v)} label="Live" description="Visible on the store" />
+          </div>
+          <div className="mt-5 max-w-xs">
+            <NumberInput
+              label="Hero product position (optional)"
+              hint="1 = shown first everywhere and highlighted. Leave empty for a normal product."
+              value={d.heroRank}
+              min={1}
+              max={9}
+              error={errors.heroRank}
+              onChange={(v) => set("heroRank", v)}
+            />
           </div>
         </Card>
 

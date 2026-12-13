@@ -11,7 +11,7 @@ import { defaultSettings } from "@/lib/settings/schema";
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -88,6 +88,11 @@ const upgrades: Record<number, string[]> = {
   // New tables are created by TABLES above; list ALTER TABLE steps here. Fresh databases get
   // the columns from the CREATE TABLE statements and skip these.
   3: ["ALTER TABLE orders ADD COLUMN delivery TEXT"],
+  // v6: the owner's hero products (YouTube Premium, Spotify Premium, Prime Video) come first and are
+  // highlighted. Only sets a rank where none was chosen yet; change or clear it in the admin.
+  6: ["youtube-premium", "spotify-premium", "prime-video"].map(
+    (slug, i) => `UPDATE products SET data = json_set(data, '$.heroRank', ${i + 1}) WHERE slug = '${slug}' AND json_extract(data, '$.heroRank') IS NULL`,
+  ),
 };
 
 async function currentVersion(c: Client): Promise<number> {

@@ -90,6 +90,14 @@ describe("filterAndSort", () => {
     expect(savings).toEqual([...savings].sort((a, b) => b - a));
   });
 
+  it("puts hero products first, in their rank order", async () => {
+    const all = await listProducts();
+    expect(filterAndSort(all).slice(0, 3).map((p) => p.slug)).toEqual(["youtube-premium", "spotify-premium", "prime-video"]);
+    // Explicit sorts are left alone.
+    const asc = filterAndSort(all, { sort: "price-asc" }).map((p) => cheapestPlan(p).priceCents);
+    expect(asc).toEqual([...asc].sort((a, b) => a - b));
+  });
+
   it("matches every search term case-insensitively", async () => {
     const all = await listProducts();
     expect(filterAndSort(all, { query: "MICROSOFT family" }).map((p) => p.slug)).toEqual(["microsoft-365-family"]);
