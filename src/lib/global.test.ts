@@ -84,7 +84,7 @@ describe("SEO", () => {
   it("structured data reflects real prices and has no ratings", async () => {
     const yt = (await getProduct("youtube-premium"))!;
     const ld = productLd(yt, (await getCategory("streaming"))!, { name: "Test" }) as { offers: Record<string, unknown>; image?: string };
-    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: "4.99", highPrice: "44.99", offerCount: 4 });
+    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: "2.99", highPrice: "22.99", offerCount: 4 });
     expect(ld).not.toHaveProperty("aggregateRating");
     expect(ld.image).toContain("/product/youtube-premium/opengraph-image");
     expect((ld.offers.offers as unknown[]).length).toBe(4);

@@ -49,8 +49,8 @@ describe("pricing helpers", () => {
   it("computes per-month price and savings against the official price", async () => {
     const yt = (await getProduct("youtube-premium"))!;
     const twelve = yt.plans.find((p) => p.months === 12)!;
-    expect(perMonthCents(twelve)).toBe(375);
-    expect(savingPercent(yt, twelve)).toBe(73);
+    expect(perMonthCents(twelve)).toBe(192);
+    expect(savingPercent(yt, twelve)).toBe(86);
   });
 
   it("claims no saving without an official price", async () => {
@@ -90,7 +90,7 @@ describe("availability", () => {
 describe("filterAndSort", () => {
   it("filters by category, popular and stock", async () => {
     const all = await listProducts();
-    expect(filterAndSort(all, { category: "ai-tools" }).map((p) => p.slug).sort()).toEqual(["google-ai-pro", "perplexity-pro"]);
+    expect(filterAndSort(all, { category: "ai-tools" }).map((p) => p.slug).sort()).toEqual(["chatgpt-go", "google-ai-pro", "perplexity-pro"]);
     expect(filterAndSort(all, { popular: true }).every((p) => p.heroRank || p.featured)).toBe(true);
     expect(filterAndSort(all, { inStockOnly: true }).length).toBe(all.length);
   });

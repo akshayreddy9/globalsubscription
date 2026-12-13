@@ -2,7 +2,7 @@ import Link from "next/link";
 import { bestSaving, cheapestPlan, isInStock, officialPriceCents, perMonthCents, savingPercent, type Availability, type Product } from "@/lib/catalog";
 import { getRatingsBySlug, type ReviewSummary } from "@/lib/data";
 import { paths } from "@/lib/seo";
-import { DealPrice, Price } from "./prefs";
+import { Price } from "./prefs";
 import { Stars } from "./reviews";
 import { Icon, ProductArt } from "./ui";
 
@@ -14,7 +14,6 @@ export function availabilityShort(a: Availability): string {
 
 export function ProductCard({ product, rating }: { product: Product; rating?: ReviewSummary }) {
   const plan = cheapestPlan(product);
-  const monthly = perMonthCents(product.plans.reduce((a, b) => ((b.months ?? 0) > (a.months ?? 0) && b.inStock ? b : a)));
   const saving = bestSaving(product);
   const inStock = isInStock(product);
   const hero = Boolean(product.heroRank);
@@ -51,18 +50,9 @@ export function ProductCard({ product, rating }: { product: Product; rating?: Re
           </p>
         )}
         <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-fg-2">{product.tagline}</p>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-5">
-          <div>
-            <span className="block text-[11px] font-semibold tracking-wide text-fg-3 uppercase">From</span>
-            <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(product, plan)} pct={savingPercent(product, plan)} />
-            {monthly && monthly < plan.priceCents && (
-              <span className="block text-xs text-fg-3">
-                as low as <Price cents={monthly} />
-                /mo
-              </span>
-            )}
-          </div>
-          <div className="flex flex-col items-end gap-1.5 text-xs">
+        <div className="mt-auto pt-5">
+          <PricePanel product={product} />
+          <div className="mt-3 flex items-center justify-between gap-3 px-1 text-xs">
             <span className="inline-flex items-center gap-1 text-fg-2">
               <Icon name="globe" className="size-3.5" />
               {availabilityShort(product.availability)}
@@ -79,6 +69,67 @@ export function ProductCard({ product, rating }: { product: Product; rating?: Re
         </div>
       </div>
     </article>
+  );
+}
+
+/**
+ * The card's price: the cheapest plan in large type with the official price struck through and
+ * a "Save X%" tag, then a "best value" strip with the per-month price of the longest plan.
+ */
+function PricePanel({ product, size = "md" }: { product: Product; size?: "md" | "lg" }) {
+  const plan = cheapestPlan(product);
+  const official = officialPriceCents(product, plan);
+  const pct = savingPercent(product, plan);
+  const inStock = product.plans.filter((p) => p.inStock);
+  const longest = (inStock.length ? inStock : product.plans).reduce((a, b) => ((b.months ?? 0) > (a.months ?? 0) ? b : a));
+  const monthly = (longest.months ?? 0) >= 3 ? perMonthCents(longest) : undefined;
+  const longestPct = savingPercent(product, longest);
+  const sameAsCheapest = longest.id === plan.id;
+
+  return (
+    <div className="@container relative overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br from-lime/[0.08] via-night/40 to-coral/[0.07] p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold tracking-wide text-fg-3 uppercase">
+          From <span className="normal-case">· {plan.label}</span>
+        </span>
+        {pct && (
+          <span className="rounded-full bg-gradient-to-r from-coral to-[#ff9a5c] px-2 py-0.5 text-[11px] font-extrabold tracking-wide whitespace-nowrap text-night shadow-md shadow-coral/25">
+            SAVE {pct}%
+          </span>
+        )}
+      </div>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5">
+        <Price cents={plan.priceCents} className={`font-mono font-bold tracking-tight whitespace-nowrap text-lime ${size === "lg" ? "text-4xl" : "text-[2rem] leading-tight"}`} />
+        {official && (
+          <span className="text-sm whitespace-nowrap text-fg-3">
+            <Price cents={official} className="font-mono line-through decoration-coral/80 decoration-2" />
+            <span className="sr-only"> official price</span>
+          </span>
+        )}
+      </div>
+      {monthly && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-lime/20 bg-night/70 px-2.5 py-2 text-xs">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-fg-2">
+            <Icon name="sparkle" className="size-3.5 shrink-0 text-lime" />
+            <span className="truncate">
+              {sameAsCheapest ? (
+                "Works out to"
+              ) : (
+                <>
+                  <span className="hidden @[17rem]:inline">Best value · </span>
+                  {longest.label}
+                </>
+              )}
+            </span>
+          </span>
+          <span className="whitespace-nowrap">
+            <Price cents={monthly} className="font-mono text-sm font-bold text-fg" />
+            <span className="text-fg-3">/mo</span>
+            {!sameAsCheapest && longestPct && <span className="ml-1.5 font-bold text-lime">−{longestPct}%</span>}
+          </span>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -103,7 +154,6 @@ export async function TopPicks({ products }: { products: Product[] }) {
     <ul className="grid gap-5 md:grid-cols-3">
       {products.map((p, i) => {
         const plan = cheapestPlan(p);
-        const saving = bestSaving(p);
         const rating = ratings[p.slug];
         return (
           <li key={p.id}>
@@ -129,13 +179,9 @@ export async function TopPicks({ products }: { products: Product[] }) {
                   </p>
                 )}
                 <p className="mt-2 text-sm leading-relaxed text-fg-2">{p.tagline}</p>
-                <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-4 pt-6">
-                  <div>
-                    <span className="block text-[11px] font-semibold tracking-wide text-fg-3 uppercase">From</span>
-                    <DealPrice cents={plan.priceCents} officialCents={officialPriceCents(p, plan)} pct={savingPercent(p, plan)} size="lg" />
-                    {saving && <span className="block text-xs font-semibold text-coral">Save up to {saving}%</span>}
-                  </div>
-                  <span className="btn btn-primary pointer-events-none text-sm whitespace-nowrap">
+                <div className="mt-auto flex flex-col gap-4 pt-6">
+                  <PricePanel product={p} size="lg" />
+                  <span className="btn btn-primary pointer-events-none self-start text-sm whitespace-nowrap">
                     Choose plan <Icon name="arrow" className="size-4" />
                   </span>
                 </div>

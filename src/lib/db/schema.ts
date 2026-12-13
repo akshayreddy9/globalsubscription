@@ -1,5 +1,7 @@
 import type { Client, InStatement } from "@libsql/client";
 import { ACCOUNT_SETUP_COPY, CATEGORY_SETUP_COPY, RETIRED_PRODUCTS, SETUP_DELIVERY, SETUP_STEPS, SETUP_WARRANTY } from "@/lib/catalog/account-setup";
+import { indiaPriceCents } from "@/lib/catalog/india-pricing";
+import { indiaProducts } from "@/lib/catalog/india-products";
 import { categories as seedCategories, products as seedProducts } from "@/lib/catalog/seed";
 import { homeFaqs, policies as seedPolicies, safetyPoints } from "@/lib/content";
 import { productSlugRedirects } from "@/lib/redirects";
@@ -12,7 +14,7 @@ import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 10;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -138,7 +140,35 @@ const upgrades: Record<number, InStatement[]> = {
     },
     ...seedPolicies.map((p) => ({ sql: "UPDATE policies SET data = ? WHERE slug = ?", args: [JSON.stringify(p), p.slug] })),
   ],
+  // v9 and v10: every plan priced from the provider's official India price plus a markup by length
+  // (see catalog/india-pricing.ts). Each plan is matched by id at its seed position, so a plan
+  // the admin moved or removed is left alone.
+  9: indiaPriceUpdates(),
+  // v10: prices rounded up to .49 / .99, and the services in india-products.ts added after the
+  // existing ones (a slug that already exists is left as it is).
+  10: [
+    ...indiaPriceUpdates(),
+    ...indiaProducts.map((np, i) => {
+      const p = seedProducts.find((x) => x.slug === np.slug)!;
+      return {
+        sql: "INSERT OR IGNORE INTO products (id, slug, category, position, active, data, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)",
+        args: [p.id, p.slug, p.category, 100 + i, JSON.stringify(p), new Date().toISOString()],
+      };
+    }),
+  ],
 };
+
+/** Sets each seed plan's India-based price, matching the plan by id at its seed position. */
+function indiaPriceUpdates(): InStatement[] {
+  return seedProducts.flatMap((p) =>
+    p.plans.flatMap((plan, i) => {
+      const cents = indiaPriceCents(plan.id, plan.months);
+      return cents === undefined
+        ? []
+        : [{ sql: `UPDATE products SET data = json_set(data, '$.plans[${i}].priceCents', ?) WHERE slug = ? AND json_extract(data, '$.plans[${i}].id') = ?`, args: [cents, p.slug, plan.id] }];
+    }),
+  );
+}
 
 async function currentVersion(c: Client): Promise<number> {
   try {
