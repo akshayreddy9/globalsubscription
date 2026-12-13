@@ -133,6 +133,48 @@ function PricePanel({ product, size = "md" }: { product: Product; size?: "md" | 
   );
 }
 
+/**
+ * A compact price panel for narrow tiles (the home page "Popular now" slider): "SAVE X%" tag,
+ * price with the official price struck through, and the longest plan's price per month.
+ */
+export function CompactPricePanel({ product }: { product: Product }) {
+  const plan = cheapestPlan(product);
+  const official = officialPriceCents(product, plan);
+  const pct = savingPercent(product, plan);
+  const inStock = product.plans.filter((p) => p.inStock);
+  const longest = (inStock.length ? inStock : product.plans).reduce((a, b) => ((b.months ?? 0) > (a.months ?? 0) ? b : a));
+  const monthly = (longest.months ?? 0) >= 3 ? perMonthCents(longest) : undefined;
+
+  return (
+    <div className="@container mt-2 rounded-xl border border-white/[0.07] bg-gradient-to-br from-lime/[0.08] via-night/40 to-coral/[0.07] p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="text-[10px] font-semibold tracking-wide text-fg-3 uppercase">From</span>
+        {pct && (
+          <span className="rounded-full bg-gradient-to-r from-coral to-[#ff9a5c] px-1.5 py-px text-[10px] font-extrabold tracking-wide whitespace-nowrap text-night">SAVE {pct}%</span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <Price cents={plan.priceCents} className="font-mono text-[1.6rem] leading-tight font-bold tracking-tight whitespace-nowrap text-lime" />
+        {official && (
+          <span className="text-xs whitespace-nowrap text-fg-3">
+            <Price cents={official} className="font-mono line-through decoration-coral/80 decoration-2" />
+            <span className="sr-only"> official price</span>
+          </span>
+        )}
+      </div>
+      {monthly && (
+        <p className="mt-1.5 flex items-center gap-1 border-t border-white/[0.07] pt-1.5 text-[11px] text-fg-2">
+          <Icon name="sparkle" className="size-3 shrink-0 text-lime" />
+          <span className="truncate">
+            <Price cents={monthly} className="font-mono font-bold text-fg" />
+            /mo <span className="text-fg-3">· {longest.months} mo</span>
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Brand-coloured outline and glow for hero products. */
 function heroGlow(product: Product): React.CSSProperties {
   const c = product.art.from;
