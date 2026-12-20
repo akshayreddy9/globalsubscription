@@ -6,6 +6,7 @@ import { openCounts, orderStats } from "@/lib/db/ops";
 import { logoutAction } from "@/lib/admin/actions";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getSettings } from "@/lib/data";
+import { BrandShield } from "@/components/ui";
 
 export default function PanelLayout({ children }: LayoutProps<"/admin">) {
   return (
@@ -36,7 +37,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#08090d]/85 backdrop-blur-xl lg:hidden">
+        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-night/85 backdrop-blur-xl lg:hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <Brand />
             <form action={logoutAction}>
@@ -74,9 +75,7 @@ async function Brand() {
   const s = await getSettings();
   return (
     <Link href="/admin" className="flex items-center gap-2.5 px-2">
-      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-lime to-[#7bd000] font-display text-sm font-bold text-lime-ink shadow-[0_6px_24px_-6px] shadow-lime/60">
-        {s.name.slice(0, 1).toUpperCase()}
-      </span>
+      <BrandShield className="size-9 shrink-0" />
       <span className="grid leading-tight">
         <span className="font-display text-sm font-semibold">{s.name}</span>
         <span className="font-mono text-[10px] tracking-[0.18em] text-fg-3 uppercase">Control room</span>

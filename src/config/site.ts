@@ -1,13 +1,13 @@
 /**
  * Store identity and contact channels. Everything customer-facing that names the business
  * or links to support reads from here.
- * TODO(launch): replace the placeholder name, domain, email and channels with real ones.
+ * These are first-run defaults only: the live values are edited in Admin → Store settings.
  */
 export const site = {
-  name: "Northkey",
-  tagline: "Premium subscriptions at fair prices, delivered anywhere.",
+  name: "SureSubs",
+  tagline: "Trusted subscriptions at fair prices, with real after-sales support.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  legalEntity: "Northkey (trading name — legal entity to be confirmed)",
+  legalEntity: "SureSubs (trading name — legal entity to be confirmed)",
   /** While true, a banner says the catalog and prices are samples. */
   previewMode: true,
 

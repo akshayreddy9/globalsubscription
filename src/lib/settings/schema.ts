@@ -79,7 +79,7 @@ export const defaultSettings: SiteSettings = {
   socials: [],
   announcement: { enabled: false, text: "", href: "" },
   paymentMethods: ["UPI", "Visa", "Mastercard", "PayPal"],
-  orderPrefix: "NK",
+  orderPrefix: "SS",
   home: {
     heroEyebrow: "One store · every country · your currency",
     heroTitle: "Premium subscriptions. Fair prices.",

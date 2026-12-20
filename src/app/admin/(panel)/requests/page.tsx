@@ -22,13 +22,13 @@ export default async function RequestsPage({ searchParams }: PageProps<"/admin/r
       <PageTitle title="Requests" description="What customers are asking for: restock alerts from out-of-stock products, and services you don't sell yet. Use it to decide what to stock next." />
 
       <section className="mb-10">
-        <h2 className="mb-3 font-sans text-base font-bold tracking-normal">Back-in-stock alerts</h2>
+        <h2 className="mb-3 font-sans text-base font-extrabold tracking-normal">Back-in-stock alerts</h2>
         {groups.length ? <RestockGroups groups={groups} /> : <p className="rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-fg-3">No one is waiting for a restock.</p>}
       </section>
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-sans text-base font-bold tracking-normal">Wanted services</h2>
+          <h2 className="font-sans text-base font-extrabold tracking-normal">Wanted services</h2>
           <Link href={showAll ? "/admin/requests" : "/admin/requests?show=all"} className="text-xs font-semibold text-fg-3 hover:text-fg">
             {showAll ? "Show open only" : "Show all"}
           </Link>

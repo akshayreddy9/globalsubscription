@@ -164,7 +164,7 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
                 render={(m, update) => <input value={m} onChange={(ev) => update(ev.target.value)} placeholder="e.g. UPI" aria-label="Payment method" className={inputCls} />}
               />
             </Field>
-            <Text label="Order number prefix" mono value={s.orderPrefix} max={5} error={e("orderPrefix")} onChange={(v) => set("orderPrefix", v.toUpperCase().replace(/[^A-Z]/g, ""))} hint={`Orders are numbered like ${s.orderPrefix || "NK"}-7Q4K2.`} />
+            <Text label="Order number prefix" mono value={s.orderPrefix} max={5} error={e("orderPrefix")} onChange={(v) => set("orderPrefix", v.toUpperCase().replace(/[^A-Z]/g, ""))} hint={`Orders are numbered like ${s.orderPrefix || "SS"}-7Q4K2.`} />
           </Card>
         </div>
 

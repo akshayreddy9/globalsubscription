@@ -36,7 +36,7 @@ export default async function ReviewsPage() {
           <div className="grid gap-6 md:grid-cols-2">
             <div className="card p-8">
               <Icon name="sparkle" className="size-8 text-lime" />
-              <h2 className="mt-4 text-xl font-semibold">Reviews are coming</h2>
+              <h2 className="mt-4 text-xl font-extrabold">Reviews are coming</h2>
               <p className="mt-2 leading-relaxed text-fg-2">Every customer gets a private review link once their order is delivered. Their reviews will appear here and on each product page.</p>
             </div>
             <Aside reviewsUrl={settings.reviewsUrl} />
@@ -51,7 +51,7 @@ function Aside({ reviewsUrl }: { reviewsUrl: string }) {
   return (
     <div className="card self-start p-8">
       <Icon name="chat" className="size-8 text-lime" />
-      <h2 className="mt-4 text-xl font-semibold">Bought from us?</h2>
+      <h2 className="mt-4 text-xl font-extrabold">Bought from us?</h2>
       <p className="mt-2 leading-relaxed text-fg-2">Use the review link from your order (it&apos;s also on the order tracking page once delivered), or just tell us how it went.</p>
       <div className="mt-5 flex flex-wrap gap-3">
         <Link href={paths.track()} className="btn btn-primary">

@@ -79,7 +79,7 @@ export default async function Dashboard() {
       <OrdersChart days={days} />
       <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-sans text-base font-bold tracking-normal">Latest orders</h2>
+          <h2 className="font-sans text-base font-extrabold tracking-normal">Latest orders</h2>
           <Link href="/admin/orders" className="text-xs font-semibold text-fg-3 hover:text-fg">
             All orders →
           </Link>
@@ -109,7 +109,7 @@ export default async function Dashboard() {
         <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h2 className="font-sans text-base font-bold tracking-normal">Launch checklist</h2>
+              <h2 className="font-sans text-base font-extrabold tracking-normal">Launch checklist</h2>
               <p className="mt-1 text-sm text-fg-3">
                 {doneCount} of {checks.length} done
               </p>
@@ -145,7 +145,7 @@ export default async function Dashboard() {
         </section>
 
         <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
-          <h2 className="font-sans text-base font-bold tracking-normal">Needs attention</h2>
+          <h2 className="font-sans text-base font-extrabold tracking-normal">Needs attention</h2>
           {outOfStock.length === 0 ? (
             <p className="mt-4 rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-fg-3">All plans are in stock. Nice.</p>
           ) : (
@@ -160,7 +160,7 @@ export default async function Dashboard() {
               ))}
             </ul>
           )}
-          <h3 className="mt-7 font-sans text-sm font-bold tracking-normal text-fg-2">Quick edits</h3>
+          <h3 className="mt-7 font-sans text-sm font-extrabold tracking-normal text-fg-2">Quick edits</h3>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {[
               ["Announcement bar", "/admin/settings#promo"],
@@ -189,7 +189,7 @@ function OrdersChart({ days }: { days: DayTotal[] }) {
     <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-sans text-base font-bold tracking-normal">Orders, last 14 days</h2>
+          <h2 className="font-sans text-base font-extrabold tracking-normal">Orders, last 14 days</h2>
           <p className="mt-1 text-xs text-fg-3">
             {totalOrders} placed · {formatUsd(totalPaid)} paid
           </p>

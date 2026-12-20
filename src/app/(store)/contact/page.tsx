@@ -23,7 +23,7 @@ export default async function ContactPage() {
             <SupportStatus variant="card" />
           </div>
           <div className="card p-6">
-            <h2 className="font-semibold">Reach us directly</h2>
+            <h2 className="font-extrabold">Reach us directly</h2>
             <ul className="mt-4 space-y-2">
               {enabledChannels(settings).map((c) => (
                 <li key={c}>

@@ -49,7 +49,7 @@ export default async function AboutPage() {
             ))}
           </dl>
           <div className="card p-5">
-            <h2 className="font-semibold">Reach us</h2>
+            <h2 className="font-extrabold">Reach us</h2>
             <ul className="mt-3 space-y-2">
               {enabledChannels(s).map((c) => (
                 <li key={c}>

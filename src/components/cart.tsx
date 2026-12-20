@@ -15,7 +15,7 @@ import { ChannelButtons, Field } from "./channels";
 import { RestockForm } from "./request-form";
 import { AvailabilityBadge, CurrencyNote, DealPrice, Price } from "./prefs";
 import { useSettings } from "./settings-provider";
-import { Icon, ProductArt } from "./ui";
+import { GuaranteeBadges, Icon, ProductArt } from "./ui";
 
 export function CartButton() {
   const count = useCart().reduce((n, l) => n + l.qty, 0);
@@ -264,7 +264,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-lime text-lime-ink">
           <Icon name="check" className="size-7" />
         </span>
-        <h2 className="mt-5 text-2xl font-semibold">{sent.paid ? "Paid from your balance" : sent.cryptoError ? "Order saved" : "Order request sent"}</h2>
+        <h2 className="mt-5 text-2xl font-extrabold">{sent.paid ? "Paid from your balance" : sent.cryptoError ? "Order saved" : "Order request sent"}</h2>
         <p className="mt-3 text-fg-2">Your order number is</p>
         <p className="mt-1 font-mono text-3xl font-bold tracking-wider text-lime">{sent.orderId}</p>
         <p className="mt-3 text-sm text-fg-2">
@@ -299,7 +299,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-panel-2 text-fg-3">
           <Icon name="cart" className="size-7" />
         </span>
-        <h2 className="mt-5 text-xl font-semibold">Your cart is empty</h2>
+        <h2 className="mt-5 text-xl font-extrabold">Your cart is empty</h2>
         <p className="mt-2 text-fg-2">Browse subscriptions and add a plan to get started.</p>
         <Link href="/shop" className="btn btn-primary mt-6">
           Browse subscriptions
@@ -448,7 +448,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
 
       <aside className="lg:sticky lg:top-32 lg:self-start">
         <form ref={formRef} onSubmit={(e) => e.preventDefault()} className="card space-y-4 p-6">
-          <h2 className="text-lg font-semibold">Order summary</h2>
+          <h2 className="text-lg font-extrabold">Order summary</h2>
           <div className="flex items-end justify-between border-b border-edge pb-4">
             <span className="text-fg-2">Total</span>
             <span className="text-right">
@@ -518,6 +518,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
             Your order is sent to our team, who confirm it and reply with a secure payment link.{" "}
             {secureLogin ? "Account passwords go only in the encrypted fields above — never in the note or in chat messages." : "Never put a password in the note — our team arranges sign-in with you privately."}
           </p>
+          <GuaranteeBadges />
         </form>
       </aside>
     </div>

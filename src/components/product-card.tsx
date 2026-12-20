@@ -37,7 +37,7 @@ export function ProductCard({ product, rating }: { product: Product; rating?: Re
         </div>
       </div>
       <div className="flex flex-1 flex-col px-2.5 pt-4 pb-2">
-        <h3 className="font-display text-base font-semibold">
+        <h3 className="font-display text-base font-extrabold">
           <Link href={paths.product(product.slug)} className="after:absolute after:inset-0 after:rounded-[22px]">
             {product.title}
           </Link>
@@ -208,7 +208,7 @@ export async function TopPicks({ products }: { products: Product[] }) {
                 </span>
               </div>
               <div className="relative flex flex-1 flex-col px-2 pt-5 pb-2">
-                <h3 className="font-display text-xl font-semibold">
+                <h3 className="font-display text-xl font-extrabold">
                   <Link href={paths.product(p.slug)} className="after:absolute after:inset-0 after:rounded-[26px]">
                     {p.title}
                   </Link>

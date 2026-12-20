@@ -14,7 +14,7 @@ export function DemoSignIn() {
   return (
     <div className="card grid gap-3 border-lime/30 p-6">
       <div>
-        <h2 className="text-lg font-semibold">Try the demo account</h2>
+        <h2 className="text-lg font-extrabold">Try the demo account</h2>
         <p className="mt-1 text-sm text-fg-2">One click, no email needed. It&apos;s shared with everyone trying the site, so don&apos;t enter real personal details.</p>
       </div>
       <button
@@ -52,7 +52,7 @@ export function SignInForm({ available }: { available: boolean }) {
   if (!available) {
     return (
       <div className="card p-6">
-        <h2 className="text-lg font-semibold">Accounts are coming soon</h2>
+        <h2 className="text-lg font-extrabold">Accounts are coming soon</h2>
         <p className="mt-2 text-sm text-fg-2">Account sign-in isn&apos;t switched on yet. You don&apos;t need an account to order — add a plan to your cart and send the order as usual.</p>
       </div>
     );
@@ -86,7 +86,7 @@ export function SignInForm({ available }: { available: boolean }) {
       }}
     >
       <div>
-        <h2 className="text-lg font-semibold">{step === "email" ? "Sign in or create an account" : "Check your email"}</h2>
+        <h2 className="text-lg font-extrabold">{step === "email" ? "Sign in or create an account" : "Check your email"}</h2>
         <p className="mt-1 text-sm text-fg-2">
           {step === "email" ? (
             "We'll email you a 6-digit code — no password to remember. New here? The same step creates your account."

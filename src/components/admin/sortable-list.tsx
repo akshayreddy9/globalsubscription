@@ -26,7 +26,7 @@ export function SortableList({ table, items }: { table: "categories" | "policies
             <button type="button" aria-label={`Move ${item.title} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-white/10 disabled:opacity-20">▲</button>
             <button type="button" aria-label={`Move ${item.title} down`} disabled={i === list.length - 1} onClick={() => move(i, 1)} className="grid size-6 place-items-center rounded-md text-fg-3 hover:bg-white/10 disabled:opacity-20">▼</button>
           </div>
-          {item.swatch && <span className="size-10 shrink-0 rounded-xl" style={{ background: `radial-gradient(circle at 30% 20%, ${item.swatch}, #0b0d12 85%)` }} />}
+          {item.swatch && <span className="size-10 shrink-0 rounded-xl" style={{ background: `radial-gradient(circle at 30% 20%, ${item.swatch}, #04130d 85%)` }} />}
           <Link href={item.href} className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2 font-bold group-hover:text-lime">
               {item.title} {item.badge}

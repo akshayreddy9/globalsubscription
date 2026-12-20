@@ -23,7 +23,7 @@ export default function TrackOrderPage() {
             <SupportStatus variant="card" />
           </div>
           <div className="card p-6">
-            <h2 className="flex items-center gap-2 font-semibold">
+            <h2 className="flex items-center gap-2 font-extrabold">
               <Icon name="mail" className="size-5 text-lime" /> Where&apos;s my order number?
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-fg-2">It was shown when you placed your order and is at the top of the order message you sent us. Can&apos;t find it? Message us with your email and we&apos;ll look it up.</p>

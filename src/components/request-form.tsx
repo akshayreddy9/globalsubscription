@@ -41,7 +41,7 @@ export function WantedForm({ countries }: { countries: { code: string; name: str
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-lime text-lime-ink">
           <Icon name="check" className="size-7" />
         </span>
-        <h2 className="mt-5 text-xl font-semibold">Request received</h2>
+        <h2 className="mt-5 text-xl font-extrabold">Request received</h2>
         <p className="mt-2 text-fg-2">Our team checks every request. If we can supply it legitimately, we&apos;ll message you with a price.</p>
       </div>
     );

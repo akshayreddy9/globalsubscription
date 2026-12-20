@@ -65,7 +65,7 @@ export default async function ResellersPage() {
           {steps.map(([title, text], i) => (
             <li key={title} className="card p-5">
               <span className="font-mono text-xs text-lime">0{i + 1}</span>
-              <h2 className="mt-2 font-semibold">{title}</h2>
+              <h2 className="mt-2 font-extrabold">{title}</h2>
               <p className="mt-1 text-sm text-fg-3">{text}</p>
             </li>
           ))}
@@ -74,7 +74,7 @@ export default async function ResellersPage() {
         <section className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           <div className="grid gap-8">
             <div>
-              <h2 className="text-2xl font-semibold">API documentation</h2>
+              <h2 className="text-2xl font-extrabold">API documentation</h2>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-[auto_1fr]">
                 <dt className="font-semibold text-fg-3">API URL</dt>
                 <dd>
@@ -90,7 +90,7 @@ export default async function ResellersPage() {
             </div>
 
             <div className="card grid gap-2 p-5 text-sm text-fg-2">
-              <h3 className="font-semibold text-fg">Good to know</h3>
+              <h3 className="font-extrabold text-fg">Good to know</h3>
               <p>
                 <strong className="text-fg">link</strong> is the customer&apos;s account email (or your own order reference) — it tells us whose account to set up. Never put a password in it: we arrange sign-in with you privately.
               </p>
@@ -104,7 +104,7 @@ export default async function ResellersPage() {
 
             {actions.map((a) => (
               <div key={a.name} className="grid gap-3">
-                <h3 className="text-lg font-semibold">{a.name}</h3>
+                <h3 className="text-lg font-extrabold">{a.name}</h3>
                 <p className="text-sm text-fg-3">Parameters: {a.params}</p>
                 <Code>{a.body}</Code>
                 <p className="text-xs font-semibold text-fg-3">Example response</p>
@@ -115,7 +115,7 @@ export default async function ResellersPage() {
 
           <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
             <div className="card p-5">
-              <h2 className="font-semibold">Get an API key</h2>
+              <h2 className="font-extrabold">Get an API key</h2>
               <p className="mt-1 text-sm text-fg-3">
                 Create your key yourself in{" "}
                 <Link href={paths.account()} className="text-lime hover:underline">

@@ -107,7 +107,7 @@ export function MessageForm({ mode, children }: { mode: "contact" | "track"; chi
       {mode === "contact" && (
         <Field label="Your name" name="name" required autoComplete="name" />
       )}
-      {mode === "track" && <Field label="Order number" name="order" required placeholder="e.g. NK-10482" />}
+      {mode === "track" && <Field label="Order number" name="order" required placeholder="e.g. SS-7Q4K2" />}
       <Field label={mode === "track" ? "Email used for the order" : "Your email"} name="email" type="email" required autoComplete="email" />
       {mode === "contact" && (
         <>
