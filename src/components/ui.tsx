@@ -34,17 +34,62 @@ export function Icon({ name, className = "size-5" }: { name: IconName; className
   );
 }
 
-/** `compact`: icon only on very narrow screens (the header), so the wordmark is never cut off. */
+/** The SureSubs "Guardian" mark: a shield whose point becomes a chat tail, with the S-check inside. */
+export function BrandShield({ className = "size-8" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 64 64" className={className}>
+      <path d="M17 5 H47 Q59 5 59 17 V30 C59 45.5 47 56 31 59.6 C25 61 18 62 12 62.6 Q9.3 62.9 10.2 60.3 L11.8 55.4 C7.4 49.6 5 41 5 30 V17 Q5 5 17 5 Z" className="fill-lime" />
+      <path
+        d="M16 34 L26.5 44.5 C31 49 47 50 47 40.5 C47 31.5 30 33.5 27 26 C24 18.5 33 13.5 44 16.5"
+        transform="translate(11.21,9.48) scale(0.66)"
+        fill="none"
+        strokeWidth="9.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-lime-ink"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Mark + wordmark. A two-word name like "SureSubs" is set as the brand does it: the first word in
+ * white, the second in chartreuse, Manrope ExtraBold. `compact`: mark only on very narrow screens.
+ */
 export function Logo({ name, compact = false }: { name: string; compact?: boolean }) {
+  const [, first, second] = name.match(/^([A-Z][a-z]+)([A-Z].*)$/) ?? [name, name, ""];
   return (
     <span className="inline-flex items-center gap-2.5">
-      <svg aria-hidden viewBox="0 0 32 32" className="size-8">
-        <rect width="32" height="32" rx="10" className="fill-lime" />
-        <circle cx="12.5" cy="16" r="5" fill="none" strokeWidth="2.8" className="stroke-lime-ink" />
-        <path d="M17.5 16H25m-3 0v3.5" fill="none" strokeWidth="2.8" strokeLinecap="round" className="stroke-lime-ink" />
-      </svg>
-      <span className={`font-display text-lg font-semibold tracking-tight whitespace-nowrap ${compact ? "max-[359px]:hidden" : ""}`}>{name}</span>
+      <BrandShield className="size-9 shrink-0" />
+      <span className={`font-sans text-[1.35rem] font-extrabold tracking-[-0.03em] whitespace-nowrap ${compact ? "max-[359px]:hidden" : ""}`}>
+        {first}
+        {second && <span className="text-lime">{second}</span>}
+      </span>
     </span>
+  );
+}
+
+/** The two SureSubs promises, as badges: the full-term guarantee and real after-sales support. */
+export function GuaranteeBadges({ className = "" }: { className?: string }) {
+  return (
+    <ul className={`grid gap-2.5 ${className}`}>
+      <li className="flex items-center gap-3 rounded-2xl border border-lime/25 bg-gradient-to-br from-evergreen to-evergreen-deep p-3.5">
+        <BrandShield className="size-9 shrink-0" />
+        <span className="leading-tight">
+          <span className="block text-sm font-extrabold">SureSubs Guarantee</span>
+          <span className="block text-xs text-fg-2">Fixed, replaced or refunded for the whole term</span>
+        </span>
+      </li>
+      <li className="flex items-center gap-3 rounded-2xl border border-lime/25 bg-gradient-to-br from-evergreen to-evergreen-deep p-3.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-lime text-lime-ink">
+          <Icon name="chat" className="size-5" />
+        </span>
+        <span className="leading-tight">
+          <span className="block text-sm font-extrabold">After-sales support</span>
+          <span className="block text-xs text-fg-2">Real people reply, before and after you pay</span>
+        </span>
+      </li>
+    </ul>
   );
 }
 
@@ -184,7 +229,7 @@ export function SectionHeading({ eyebrow, title, action, id, intro }: { eyebrow?
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-2xl">
         {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
-        <h2 id={id} className="text-2xl font-semibold sm:text-[2rem] sm:leading-tight">
+        <h2 id={id} className="text-2xl font-extrabold sm:text-[2rem] sm:leading-tight">
           {title}
         </h2>
         {intro && <div className="mt-3 text-fg-2">{intro}</div>}
@@ -201,7 +246,7 @@ export function PageHeader({ eyebrow, title, intro, children }: { eyebrow?: stri
       <div className="container-x py-12 sm:py-16">
         {children}
         {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
-        <h1 className="text-3xl font-bold sm:text-5xl">{title}</h1>
+        <h1 className="text-3xl font-extrabold sm:text-5xl">{title}</h1>
         {intro && <p className="mt-4 max-w-2xl text-lg leading-relaxed text-fg-2">{intro}</p>}
       </div>
     </header>

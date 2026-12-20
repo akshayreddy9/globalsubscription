@@ -78,7 +78,7 @@ async function AccountArea() {
         <section className="card grid content-start gap-4 p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold">Balance</h2>
+              <h2 className="text-lg font-extrabold">Balance</h2>
               <p className="mt-1 text-sm text-fg-2">Pay for website orders instantly at checkout, and for orders through the reseller API. The order total is taken from your balance automatically.</p>
             </div>
             <p className="font-display text-3xl font-bold tabular-nums">{formatUsd(wallet?.balanceCents ?? 0)}</p>
@@ -106,7 +106,7 @@ async function AccountArea() {
 
         <section className="card grid content-start gap-4 p-6">
           <div>
-            <h2 className="text-lg font-semibold">Reseller API</h2>
+            <h2 className="text-lg font-extrabold">Reseller API</h2>
             <p className="mt-1 text-sm text-fg-2">
               Sell our services from your own website or panel. Add the API URL and your key to your panel; orders are paid from your balance and delivered by us.{" "}
               <Link href={paths.resellers()} className="text-lime hover:underline">
@@ -117,7 +117,7 @@ async function AccountArea() {
           <ApiKeyPanel keyPreview={wallet?.keyPrefix || null} endpoint={absoluteUrl("/api/v2")} />
           {apiOrders.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold">Recent API orders</h3>
+              <h3 className="text-sm font-extrabold">Recent API orders</h3>
               <ul className="mt-2 divide-y divide-edge text-sm">
                 {apiOrders.map((o) => (
                   <li key={o.num} className="flex items-center justify-between gap-3 py-2">
@@ -135,7 +135,7 @@ async function AccountArea() {
       </div>
 
       <section className="card p-6">
-        <h2 className="text-lg font-semibold">My orders</h2>
+        <h2 className="text-lg font-extrabold">My orders</h2>
         {orders.length === 0 ? (
           <p className="mt-2 text-sm text-fg-2">
             No orders with this email yet.{" "}

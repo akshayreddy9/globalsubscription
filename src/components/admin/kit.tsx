@@ -10,7 +10,7 @@ export function Card({ title, description, children, aside }: { title: string; d
     <section className="rounded-2xl border border-white/[0.07] bg-gradient-to-b from-white/[0.035] to-white/[0.01] p-5 shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset] sm:p-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-sans text-base font-bold tracking-normal text-fg">{title}</h2>
+          <h2 className="font-sans text-base font-extrabold tracking-normal text-fg">{title}</h2>
           {description && <p className="mt-1 max-w-2xl text-sm text-fg-3">{description}</p>}
         </div>
         {aside}
@@ -280,7 +280,7 @@ export function PageTitle({ title, description, actions }: { title: string; desc
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold sm:text-[28px]">{title}</h1>
+        <h1 className="text-2xl font-extrabold sm:text-[28px]">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-fg-3">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

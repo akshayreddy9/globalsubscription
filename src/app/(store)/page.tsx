@@ -58,19 +58,19 @@ export default async function HomePage() {
       {/* Hero */}
       <section className="relative isolate overflow-hidden">
         <div aria-hidden className="absolute -top-48 -left-32 -z-10 size-[38rem] rounded-full bg-lime/15 blur-[120px]" />
-        <div aria-hidden className="absolute top-20 -right-40 -z-10 size-[34rem] rounded-full bg-[#7c5cff]/20 blur-[120px]" />
+        <div aria-hidden className="absolute top-20 -right-40 -z-10 size-[34rem] rounded-full bg-[#1f8a5c]/25 blur-[120px]" />
         <div aria-hidden className="absolute inset-0 -z-10 [background-image:linear-gradient(var(--color-edge)_1px,transparent_1px),linear-gradient(90deg,var(--color-edge)_1px,transparent_1px)] [background-size:56px_56px] opacity-30 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
         <div className="container-x grid grid-cols-[minmax(0,1fr)] items-center gap-14 pt-14 pb-20 lg:grid-cols-[1.1fr_1fr] lg:pt-20 lg:pb-28">
           <div className="min-w-0">
             <p className="chip mb-7 border-lime/30 bg-lime/10 text-lime">
               <Icon name="globe" className="size-3.5" /> {home.heroEyebrow}
             </p>
-            <h1 className="text-[clamp(1.85rem,9.4vw,2.6rem)] leading-[1.02] font-bold [overflow-wrap:anywhere] sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="text-[clamp(1.85rem,9.4vw,2.6rem)] leading-[1.02] font-extrabold [overflow-wrap:anywhere] sm:text-6xl lg:text-[4.25rem]">
               <HeroTitle text={home.heroTitle} />
               {home.heroHighlight && (
                 <>
                   <br />
-                  <span className="bg-gradient-to-r from-lime via-[#e6ff9a] to-sky bg-clip-text text-transparent">{home.heroHighlight}</span>
+                  <span className="bg-gradient-to-r from-lime via-[#e9ff9e] to-[#7fe3a6] bg-clip-text text-transparent">{home.heroHighlight}</span>
                 </>
               )}
             </h1>
@@ -164,7 +164,7 @@ export default async function HomePage() {
                     {String(items.length).padStart(2, "0")} services
                   </span>
                   <div>
-                    <h3 className="text-lg font-semibold">{c.name}</h3>
+                    <h3 className="text-lg font-extrabold">{c.name}</h3>
                     <p className="mt-1 text-sm text-fg-2">{c.blurb}</p>
                     <p className="mt-4 truncate text-xs text-fg-3">{[...new Set(items.map((p) => p.brand))].join(" · ")}</p>
                   </div>
@@ -239,7 +239,7 @@ export default async function HomePage() {
               <span className="grid size-11 place-items-center rounded-xl bg-lime/10 text-lime">
                 <Icon name={icon} />
               </span>
-              <h3 className="mt-5 text-lg font-semibold">{title}</h3>
+              <h3 className="mt-5 text-lg font-extrabold">{title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-fg-2">{body}</p>
             </li>
           ))}
@@ -251,7 +251,7 @@ export default async function HomePage() {
         <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
           <div>
             <p className="eyebrow mb-3">Built for every country</p>
-            <h2 id="world" className="text-3xl font-semibold sm:text-4xl">
+            <h2 id="world" className="text-3xl font-extrabold sm:text-4xl">
               One store for the whole world.
             </h2>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-fg-2">Prices in your currency, team hours in your time zone, and a clear answer on whether each service works where you live — before you pay a cent.</p>
@@ -351,7 +351,7 @@ export default async function HomePage() {
       <section aria-labelledby="faq" className="container-x grid gap-10 pt-28 lg:grid-cols-[1fr_1.6fr]">
         <div>
           <p className="eyebrow mb-3">FAQ</p>
-          <h2 id="faq" className="text-3xl font-semibold">
+          <h2 id="faq" className="text-3xl font-extrabold">
             Questions, answered
           </h2>
           <p className="mt-4 text-fg-2">
@@ -371,7 +371,7 @@ export default async function HomePage() {
           <div aria-hidden className="absolute -right-20 -bottom-24 -z-10 size-80 rounded-full bg-white/40 blur-3xl" />
           <div className="grid items-center gap-8 lg:grid-cols-[1.4fr_1fr]">
             <div>
-              <h2 className="text-3xl font-bold sm:text-4xl">Not sure which plan fits?</h2>
+              <h2 className="text-3xl font-extrabold sm:text-4xl">Not sure which plan fits?</h2>
               <p className="mt-3 max-w-lg text-lg text-lime-ink/75">Message our team — we&apos;ll tell you honestly whether a service works for your account and country.</p>
             </div>
             <div className="flex flex-wrap gap-3 lg:justify-end">
@@ -407,7 +407,7 @@ function HeroTitle({ text }: { text: string }) {
 function HeroPicks({ products }: { products: Product[] }) {
   return (
     <div className="relative min-w-0">
-      <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-lime/10 via-transparent to-[#7c5cff]/15 blur-2xl" />
+      <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-lime/10 via-transparent to-[#1f8a5c]/20 blur-2xl" />
       <div className="flex items-center justify-between pb-3">
         <p className="eyebrow">Popular now</p>
         <Link href={paths.shop()} className="text-xs font-semibold text-fg-2 hover:text-lime">

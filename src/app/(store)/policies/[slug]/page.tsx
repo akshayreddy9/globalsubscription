@@ -30,7 +30,7 @@ export default async function PolicyPage({ params }: PageProps<"/policies/[slug]
   return (
     <div className="container-x max-w-3xl pt-10">
       <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Help", href: paths.help() }, { name: policy.title }]} />
-      <h1 className="mt-6 text-3xl font-bold sm:text-4xl">{policy.title}</h1>
+      <h1 className="mt-6 text-3xl font-extrabold sm:text-4xl">{policy.title}</h1>
       <p className="mt-3 text-sm text-fg-3">
         Last updated {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${policy.updated}T00:00:00Z`))}
       </p>
@@ -38,7 +38,7 @@ export default async function PolicyPage({ params }: PageProps<"/policies/[slug]
       <div className="mt-10 space-y-10">
         {policy.sections.map((s) => (
           <section key={s.heading}>
-            <h2 className="mb-3 text-xl font-semibold">{s.heading}</h2>
+            <h2 className="mb-3 text-xl font-extrabold">{s.heading}</h2>
             <div className="prose-store">
               {s.body.map((p) => (
                 <p key={p.slice(0, 32)}>{p}</p>

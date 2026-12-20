@@ -28,7 +28,7 @@ export function SafetySection({ points, id = "safe", withLink = true }: { points
             <span className="grid size-11 place-items-center rounded-xl bg-lime/10 text-lime">
               <Icon name={p.icon} />
             </span>
-            <h3 className="mt-5 text-lg font-semibold">{p.title}</h3>
+            <h3 className="mt-5 text-lg font-extrabold">{p.title}</h3>
             <p className="mt-2 text-sm leading-relaxed text-fg-2">{p.body}</p>
           </li>
         ))}

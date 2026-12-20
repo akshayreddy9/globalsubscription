@@ -21,7 +21,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     title: `${category.name} subscriptions`,
     subtitle: [...new Set(brands)].slice(0, 5).join(" · "),
     from: category.hue,
-    to: "#11131a",
+    to: "#04130d",
     ink: "#ffffff",
   });
 }

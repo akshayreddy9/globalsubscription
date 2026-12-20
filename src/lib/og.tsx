@@ -19,12 +19,23 @@ export interface OgCard {
   ink: string;
 }
 
-const LIME = "#c8ff3d";
+const LIME = "#d4f542";
+const EVERGREEN = "#0b3b2c";
+
+/** The SureSubs shield mark, drawn inline (no network fetch while rendering). */
+function Mark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64">
+      <path d="M17 5 H47 Q59 5 59 17 V30 C59 45.5 47 56 31 59.6 C25 61 18 62 12 62.6 Q9.3 62.9 10.2 60.3 L11.8 55.4 C7.4 49.6 5 41 5 30 V17 Q5 5 17 5 Z" fill={LIME} />
+      <path d="M16 34 L26.5 44.5 C31 49 47 50 47 40.5 C47 31.5 30 33.5 27 26 C24 18.5 33 13.5 44 16.5" transform="translate(11.21,9.48) scale(0.66)" fill="none" stroke={EVERGREEN} strokeWidth="9.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 export function renderOg(card: OgCard): ImageResponse {
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: "#08090d", color: "#f3f4f8", padding: 48, fontFamily: "sans-serif" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", background: "#04130d", color: "#f2f8ef", padding: 48, fontFamily: "sans-serif" }}>
         <div
           style={{
             flex: 1,
@@ -40,7 +51,7 @@ export function renderOg(card: OgCard): ImageResponse {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div style={{ display: "flex", fontSize: 26, letterSpacing: 6, textTransform: "uppercase", opacity: 0.85 }}>{card.eyebrow}</div>
             <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 30, fontWeight: 700 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 14, background: LIME, display: "flex" }} />
+              <Mark size={48} />
               {card.storeName}
             </div>
           </div>
@@ -57,7 +68,7 @@ export function renderOg(card: OgCard): ImageResponse {
               ))}
             </div>
             {card.price && (
-              <div style={{ display: "flex", padding: "14px 26px", borderRadius: 999, background: LIME, color: "#0b1200", fontSize: 36, fontWeight: 800 }}>{card.price}</div>
+              <div style={{ display: "flex", padding: "14px 26px", borderRadius: 999, background: LIME, color: EVERGREEN, fontSize: 36, fontWeight: 800 }}>{card.price}</div>
             )}
           </div>
         </div>

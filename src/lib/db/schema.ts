@@ -5,6 +5,7 @@ import { indiaProducts } from "@/lib/catalog/india-products";
 import { categories as seedCategories, products as seedProducts } from "@/lib/catalog/seed";
 import { homeFaqs, policies as seedPolicies, safetyPoints } from "@/lib/content";
 import { productSlugRedirects } from "@/lib/redirects";
+import { site } from "@/config/site";
 import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib/settings/schema";
 
 /*
@@ -14,7 +15,7 @@ import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -155,6 +156,18 @@ const upgrades: Record<number, InStatement[]> = {
         args: [p.id, p.slug, p.category, 100 + i, JSON.stringify(p), new Date().toISOString()],
       };
     }),
+  ],
+  // v11: the store is now SureSubs (suresubs.com). Renames only values still set to the old
+  // Northkey defaults, so anything already changed in the admin is left alone. Existing NK-…
+  // order numbers keep working; new orders are numbered SS-….
+  11: [
+    `UPDATE settings SET value = json_set(value, '$.name', 'SureSubs') WHERE key = 'site' AND json_extract(value, '$.name') = 'Northkey'`,
+    `UPDATE settings SET value = json_set(value, '$.legalEntity', replace(json_extract(value, '$.legalEntity'), 'Northkey', 'SureSubs')) WHERE key = 'site' AND json_extract(value, '$.legalEntity') LIKE 'Northkey%'`,
+    `UPDATE settings SET value = json_set(value, '$.orderPrefix', 'SS') WHERE key = 'site' AND json_extract(value, '$.orderPrefix') = 'NK'`,
+    {
+      sql: `UPDATE settings SET value = json_set(value, '$.tagline', ?) WHERE key = 'site' AND json_extract(value, '$.tagline') = ?`,
+      args: [site.tagline, "Premium subscriptions at fair prices, delivered anywhere."],
+    },
   ],
 };
 

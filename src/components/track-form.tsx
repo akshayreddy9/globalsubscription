@@ -29,7 +29,7 @@ export function TrackForm() {
           <label htmlFor="t-order" className="text-sm font-semibold">
             Order number
           </label>
-          <input id="t-order" name="order" required defaultValue={params.get("order") ?? ""} placeholder="NK-7Q4K2" autoComplete="off" className="field mt-2 font-mono uppercase" />
+          <input id="t-order" name="order" required defaultValue={params.get("order") ?? ""} placeholder="SS-7Q4K2" autoComplete="off" className="field mt-2 font-mono uppercase" />
         </div>
         <div>
           <label htmlFor="t-email" className="text-sm font-semibold">

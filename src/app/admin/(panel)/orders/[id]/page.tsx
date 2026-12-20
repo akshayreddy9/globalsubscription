@@ -41,7 +41,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid content-start gap-6">
           <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
-            <h2 className="font-sans text-base font-bold tracking-normal">Items</h2>
+            <h2 className="font-sans text-base font-extrabold tracking-normal">Items</h2>
             <p className="mt-1 text-xs text-fg-3">Prices were re-checked against the catalog when the order was placed.</p>
             <ul className="mt-4 divide-y divide-white/[0.06]">
               {order.lines.map((l) => (
@@ -79,7 +79,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           {api && (
             <section className="rounded-2xl border border-sky/25 bg-sky/[0.05] p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-sans text-base font-bold tracking-normal">Reseller API order #{api.num}</h2>
+                <h2 className="font-sans text-base font-extrabold tracking-normal">Reseller API order #{api.num}</h2>
                 {api.refunded && <Badge tone="warn">Charge returned to balance</Badge>}
               </div>
               <p className="mt-1 text-xs text-fg-3">Paid from the reseller&apos;s balance. Deliver it, add the delivery details on the right, then mark it Delivered — the reseller&apos;s system picks the status up automatically.</p>
@@ -113,7 +113,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           {wallet && (
             <section className="rounded-2xl border border-lime/25 bg-lime/[0.04] p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-sans text-base font-bold tracking-normal">Paid from account balance</h2>
+                <h2 className="font-sans text-base font-extrabold tracking-normal">Paid from account balance</h2>
                 {wallet.refunded && <Badge tone="warn">Returned to balance</Badge>}
               </div>
               <p className="mt-1 text-sm text-fg-2">
@@ -129,7 +129,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           {crypto && (
             <section className={`rounded-2xl border p-5 sm:p-6 ${crypto.settled ? "border-lime/25 bg-lime/[0.04]" : "border-white/[0.07] bg-white/[0.02]"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-sans text-base font-bold tracking-normal">Crypto payment (NOWPayments)</h2>
+                <h2 className="font-sans text-base font-extrabold tracking-normal">Crypto payment (NOWPayments)</h2>
                 <Badge tone={crypto.settled ? "good" : ["partially_paid", "mismatch", "failed", "expired"].includes(crypto.status) ? "warn" : "neutral"}>{cryptoStatusLabel[crypto.status] ?? crypto.status}</Badge>
               </div>
               <p className="mt-1 text-sm text-fg-2">
@@ -158,7 +158,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           )}
 
           <section className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 sm:p-6">
-            <h2 className="font-sans text-base font-bold tracking-normal">{api ? "Reseller contact" : "Customer"}</h2>
+            <h2 className="font-sans text-base font-extrabold tracking-normal">{api ? "Reseller contact" : "Customer"}</h2>
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
               {(
                 [
@@ -184,7 +184,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
           </section>
           {signIn && (
             <section className="rounded-2xl border border-lime/20 bg-lime/[0.03] p-5 sm:p-6">
-              <h2 className="font-sans text-base font-bold tracking-normal">Customer sign-in details</h2>
+              <h2 className="font-sans text-base font-extrabold tracking-normal">Customer sign-in details</h2>
               <div className="mt-2">
                 <SignInPanel orderId={order.id} savedAt={signIn.createdAt} viewedAt={signIn.viewedAt} />
               </div>

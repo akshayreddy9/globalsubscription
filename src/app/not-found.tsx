@@ -7,7 +7,7 @@ export default function NotFound() {
     <StoreChrome>
     <div className="container-x py-28 text-center">
       <p className="font-display text-7xl font-bold text-lime">404</p>
-      <h1 className="mt-4 text-3xl font-bold">This page doesn&apos;t exist</h1>
+      <h1 className="mt-4 text-3xl font-extrabold">This page doesn&apos;t exist</h1>
       <p className="mt-3 text-fg-2">The product may have moved, or the link may be mistyped.</p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link href="/shop" className="btn btn-primary">

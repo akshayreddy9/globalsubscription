@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { PlanPicker } from "@/components/cart";
 import { AvailabilityList, Price } from "@/components/prefs";
 import { ProductGrid } from "@/components/product-card";
-import { Breadcrumbs, FaqList, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
+import { Breadcrumbs, FaqList, GuaranteeBadges, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
 import { SETUP_FAQS } from "@/lib/catalog/account-setup";
 import { deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts, perMonthCents, savingPercent, type Product } from "@/lib/catalog";
 import { RatingSummary, ReviewList } from "@/components/reviews";
@@ -66,7 +66,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
               </div>
             </div>
           </div>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:mt-5">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:mt-5 lg:grid-cols-2">
             {(
               [
                 ["key", "Account", "Yours or a new one"],
@@ -93,7 +93,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
               <ProductArt product={product} size="banner" label={category.name} />
             </div>
             <p className="eyebrow">{product.brand}</p>
-            <h1 className="mt-2 text-3xl font-bold">{product.title}</h1>
+            <h1 className="mt-2 text-3xl font-extrabold">{product.title}</h1>
             {(summary.count > 0 || recentOrders >= 3) && (
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <RatingSummary summary={summary} href="#reviews" />
@@ -108,6 +108,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
             <div className="mt-6">
               <PlanPicker product={product} />
             </div>
+            <GuaranteeBadges className="mt-6" />
 
           </div>
           <p className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-fg-3">
@@ -183,7 +184,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
           <section id="reviews" className="scroll-mt-32">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-semibold">Reviews</h2>
+              <h2 className="text-xl font-extrabold">Reviews</h2>
               <RatingSummary summary={summary} />
             </div>
             {reviews.length ? (
@@ -215,7 +216,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
 
       {related.length > 0 && (
         <section aria-labelledby="related" className="mt-24">
-          <h2 id="related" className="mb-6 text-2xl font-semibold">
+          <h2 id="related" className="mb-6 text-2xl font-extrabold">
             Pairs well with
           </h2>
           <ProductGrid products={related} />
@@ -281,7 +282,7 @@ function PlanTable({ product }: { product: Product }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-4 text-xl font-semibold">{title}</h2>
+      <h2 className="mb-4 text-xl font-extrabold">{title}</h2>
       {children}
     </section>
   );

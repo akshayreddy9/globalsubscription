@@ -57,7 +57,7 @@ export default async function CategoryPage({ params, searchParams }: PageProps<"
         </Suspense>
         {category.faqs.length > 0 && (
           <section aria-labelledby="cat-faq" className="mt-20 grid gap-8 lg:grid-cols-[1fr_1.6fr]">
-            <h2 id="cat-faq" className="text-2xl font-semibold">
+            <h2 id="cat-faq" className="text-2xl font-extrabold">
               {category.name}: common questions
             </h2>
             <FaqList faqs={category.faqs} />

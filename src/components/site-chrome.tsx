@@ -16,9 +16,9 @@ export async function SiteHeader() {
   const { announcement } = settings;
   return (
     <>
-      {settings.previewMode && <div className="bg-coral px-4 py-1.5 text-center text-xs font-semibold text-night">Preview — sample catalog and prices. Confirm every product before launch.</div>}
+      {settings.previewMode && <div className="border-b border-lime/15 bg-evergreen px-4 py-1.5 text-center text-xs font-semibold text-lime">Preview — sample catalog and prices. Confirm every product before launch.</div>}
       {announcement.enabled && announcement.text && (
-        <div className="bg-gradient-to-r from-lime via-[#e6ff9a] to-sky px-4 py-2 text-center text-sm font-semibold text-lime-ink">
+        <div className="bg-gradient-to-r from-lime via-[#e9ff9e] to-[#7fe3a6] px-4 py-2 text-center text-sm font-semibold text-lime-ink">
           {announcement.href ? (
             <Link href={announcement.href} className="underline-offset-4 hover:underline">
               {announcement.text} →
@@ -101,7 +101,7 @@ export async function SiteFooter() {
   const [categories, settings, policies] = await Promise.all([listCategories(), getSettings(), listPolicies()]);
   const channels = enabledChannels(settings);
   return (
-    <footer className="mt-28 border-t border-edge bg-panel/40">
+    <footer className="mt-28 border-t border-edge bg-gradient-to-b from-panel/50 to-evergreen-deep">
       <div className="container-x grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div>
           <Logo name={settings.name} />
@@ -180,7 +180,7 @@ export async function SiteFooter() {
 function FooterCol({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h2 className="mb-4 font-sans text-xs font-bold tracking-[0.16em] text-fg-3 uppercase">{title}</h2>
+      <h2 className="mb-4 font-sans text-xs font-extrabold tracking-[0.16em] text-fg-3 uppercase">{title}</h2>
       <div className="flex flex-col gap-2.5 text-sm text-fg-2 [&_a]:hover:text-lime">{children}</div>
     </div>
   );

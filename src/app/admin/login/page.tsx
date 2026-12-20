@@ -5,6 +5,7 @@ import { LoginForm } from "@/components/admin/login-form";
 import { isAdmin } from "@/lib/admin/auth";
 import { adminConfigured } from "@/lib/admin/session";
 import { getSettings } from "@/lib/data";
+import { BrandShield } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -28,10 +29,8 @@ async function Login({ searchParams }: { searchParams: PageProps<"/admin/login">
 
   return (
     <div className="rounded-3xl border border-white/[0.08] bg-gradient-to-b from-white/[0.05] to-white/[0.01] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl">
-      <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-lime to-[#7bd000] font-display text-lg font-bold text-lime-ink shadow-[0_10px_30px_-8px] shadow-lime/60">
-        {settings.name.slice(0, 1).toUpperCase()}
-      </span>
-      <h1 className="mt-5 text-xl font-semibold">{settings.name} admin</h1>
+      <BrandShield className="size-12 shrink-0" />
+      <h1 className="mt-5 text-xl font-extrabold">{settings.name} admin</h1>
       <p className="mt-1 text-sm text-fg-3">Sign in to manage products, prices and store content.</p>
       {config.ok ? (
         <LoginForm next={next} />

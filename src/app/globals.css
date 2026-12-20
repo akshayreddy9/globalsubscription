@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-night: #08090d;
-  --color-panel: #11131a;
-  --color-panel-2: #181b25;
-  --color-edge: #252a37;
-  --color-edge-2: #363c4e;
-  --color-fg: #f3f4f8;
-  --color-fg-2: #a9afc2;
-  --color-fg-3: #838aa0; /* 4.5:1+ on night, panel and panel-2 (WCAG AA) */
-  --color-lime: #c8ff3d;
-  --color-lime-ink: #0b1200;
+  /* SureSubs palette: evergreen surfaces with a chartreuse accent (see brand/suresubs/README). */
+  --color-night: #04130d;
+  --color-panel: #0a1d16;
+  --color-panel-2: #10271e;
+  --color-edge: #1b3a2d;
+  --color-edge-2: #2a4f3f;
+  --color-fg: #f2f8ef;
+  --color-fg-2: #b0c6b9;
+  --color-fg-3: #85a092; /* 4.5:1+ on night, panel and panel-2 (WCAG AA) */
+  --color-lime: #d4f542; /* brand chartreuse */
+  --color-lime-ink: #0b3b2c; /* brand evergreen: text on chartreuse */
+  --color-evergreen: #0b3b2c;
+  --color-evergreen-deep: #062419;
+  --color-mist: #f4f9ef;
   --color-coral: #ff6b4a;
   --color-sky: #59c3ff;
   --color-good: #4ade80;
@@ -19,7 +23,7 @@
   --color-rating: #ffc94a;
 
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-unbounded), var(--font-manrope), ui-sans-serif, sans-serif;
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --radius-card: 18px;
@@ -51,7 +55,7 @@
   }
   h1, h2, h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.035em;
     text-wrap: balance;
   }
   p {
@@ -128,5 +132,5 @@ details[open] .faq-icon {
   pointer-events: none;
   background:
     radial-gradient(60rem 30rem at 85% -10%, color-mix(in oklab, var(--color-lime) 9%, transparent), transparent 70%),
-    radial-gradient(50rem 30rem at -10% 110%, color-mix(in oklab, var(--color-sky) 8%, transparent), transparent 70%);
+    radial-gradient(50rem 30rem at -10% 110%, color-mix(in oklab, #1f8a5c 14%, transparent), transparent 70%);
 }

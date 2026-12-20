@@ -24,7 +24,7 @@ export default async function HelpPage() {
       <div className="container-x grid gap-12 pt-16 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-14">
           <section aria-labelledby="general">
-            <h2 id="general" className="mb-5 text-2xl font-semibold">
+            <h2 id="general" className="mb-5 text-2xl font-extrabold">
               Ordering & delivery
             </h2>
             <FaqList faqs={homeFaqs} />
@@ -33,7 +33,7 @@ export default async function HelpPage() {
             .filter((c) => c.faqs.length > 0)
             .map((c) => (
               <section key={c.slug} aria-labelledby={`faq-${c.slug}`}>
-                <h2 id={`faq-${c.slug}`} className="mb-5 text-2xl font-semibold">
+                <h2 id={`faq-${c.slug}`} className="mb-5 text-2xl font-extrabold">
                   <Link href={paths.category(c.slug)} className="hover:text-lime">
                     {c.name}
                   </Link>
@@ -58,7 +58,7 @@ export default async function HelpPage() {
             </Link>
           ))}
           <div className="card p-5">
-            <h2 className="font-semibold">Policies</h2>
+            <h2 className="font-extrabold">Policies</h2>
             <ul className="mt-3 space-y-3 text-sm">
               {policies.map((p) => (
                 <li key={p.slug}>

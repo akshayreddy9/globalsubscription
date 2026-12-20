@@ -28,7 +28,7 @@ async function Form({ searchParams }: { searchParams: PageProps<"/review">["sear
   if (!order)
     return (
       <div className="card p-8 text-center">
-        <h2 className="text-xl font-semibold">This link isn&apos;t valid</h2>
+        <h2 className="text-xl font-extrabold">This link isn&apos;t valid</h2>
         <p className="mt-2 text-fg-2">Review links work once your order is delivered. If you think this is a mistake, message us with your order number.</p>
         <Link href="/contact" className="btn btn-primary mt-6">
           Contact us

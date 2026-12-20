@@ -21,7 +21,7 @@ export function ReviewForm({ token, items, defaultName, defaultCountry }: { toke
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-lime text-lime-ink">
           <Icon name="check" className="size-7" />
         </span>
-        <h2 className="mt-5 text-xl font-semibold">Thank you!</h2>
+        <h2 className="mt-5 text-xl font-extrabold">Thank you!</h2>
         <p className="mt-2 text-fg-2">Your review will appear once our team has checked it (usually within a day). We publish good and bad reviews alike.</p>
       </div>
     );

@@ -1,8 +1,8 @@
-# Northkey — global premium subscription store
+# SureSubs — global premium subscription store (suresubs.com)
 
 One storefront that sells the same set of services to customers in every country, built SEO-first with Next.js 16 (App Router, Cache Components) and Tailwind CSS 4.
 
-> **Status: working storefront with chat/email ordering.** Customers browse, pick plans, apply a coupon and place an order. The order is saved with a number (e.g. `NK-7QK3M`) and sent to your team by WhatsApp, Telegram or email; the team replies with a payment link. Customers can track the order and, after delivery, leave a verified review. The catalog and prices are **samples**, and a banner says so on every page. Everything — products, prices, stock, orders, reviews, coupons, texts and settings — is managed in the admin panel at `/admin`. Online card payment and customer accounts are not built yet.
+> **Status: working storefront with chat/email ordering.** Customers browse, pick plans, apply a coupon and place an order. The order is saved with a number (e.g. `SS-7QK3M`) and sent to your team by WhatsApp, Telegram or email; the team replies with a payment link. Customers can track the order and, after delivery, leave a verified review. The catalog and prices are **samples**, and a banner says so on every page. Everything — products, prices, stock, orders, reviews, coupons, texts and settings — is managed in the admin panel at `/admin`. Online card payment and customer accounts are not built yet.
 
 ## Quick start
 
@@ -35,7 +35,7 @@ npm run dev                  # http://localhost:3000
 | `/shop` | All products with search (`?q=`), sort and filters. The header search shows instant results as you type |
 | `/category/{slug}` | Category listing with intro and FAQs |
 | `/product/{slug}` | Plan picker, availability check, delivery, warranty, FAQs |
-| `/cart` | Cart, coupon code and order form → the order is saved with a number (e.g. `NK-7QK3M`), then sent via WhatsApp / Telegram / email |
+| `/cart` | Cart, coupon code and order form → the order is saved with a number (e.g. `SS-7QK3M`), then sent via WhatsApp / Telegram / email |
 | `/track-order` | Live order status from order number + email |
 | `/review?t=…` | Private review link the customer gets after delivery (verified purchases only) |
 | `/request` | Ask for a service you don't sell yet |
