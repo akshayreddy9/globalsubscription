@@ -2,40 +2,91 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
+import { useLastOrder } from "@/lib/client/store";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo, type OrderStatus } from "@/lib/orders/pricing";
 import { cryptoStatusLabel } from "@/lib/payments/labels";
 import { cryptoPayLinkAction, trackOrderAction, type TrackResult } from "@/lib/store-actions";
+import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
 const FLOW: OrderStatus[] = ["new", "awaiting_payment", "paid", "delivered"];
 
+/** While a crypto payment is unsettled, the shown order refreshes itself this often. */
+const REFRESH_MS = 30_000;
+
 export function TrackForm() {
   const params = useSearchParams();
-  const [state, action, pending] = useActionState<TrackResult | null, FormData>(trackOrderAction, null);
+  const lastOrder = useLastOrder();
+  const [state, setState] = useState<TrackResult | null>(null);
+  const [email, setEmail] = useState("");
+  const [pending, start] = useTransition();
   const order = state?.ok ? state.order : null;
-  const emailRef = useRef<HTMLInputElement>(null);
+  const orderParam = params.get("order") ?? "";
+  const paid = params.get("paid");
+  // Coming back from the payment page in the same browser: we already know the order's email.
+  const known = lastOrder && lastOrder.id === orderParam ? lastOrder : null;
+
+  const lookUp = (id: string, address: string) =>
+    start(async () => {
+      const r = await trackOrderAction(id, address).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+      setEmail(address);
+      setState(r);
+    });
+
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!known || autoRan.current) return;
+    autoRan.current = true;
+    lookUp(known.id, known.email);
+  }, [known]);
+
+  const orderId = order?.id;
+  const watching = Boolean(order?.crypto && order.crypto.status !== "finished" && (order.status === "new" || order.status === "awaiting_payment"));
+  useEffect(() => {
+    if (!watching || !orderId) return;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const r = await trackOrderAction(orderId, email, true).catch(() => null);
+      if (r?.ok) setState((prev) => (prev?.ok && prev.order.id === r.order.id ? r : prev));
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [watching, orderId, email]);
 
   return (
     <div className="space-y-6">
-      {params.get("paid") === "crypto" && !order && (
+      {paid === "crypto" && !order && (
         <p role="status" className="rounded-2xl border border-lime/30 bg-lime/[0.06] p-4 text-sm text-fg-2">
-          <strong className="text-lime">Thanks for paying with crypto.</strong> The payment is confirmed on the blockchain automatically, which can take a few minutes. Enter your email below to see your order&apos;s status.
+          <strong className="text-lime">Thanks for paying with crypto.</strong> The payment is confirmed on the blockchain automatically, which can take a few minutes. {known ? "Loading your order…" : "Enter your email below to see your order\u2019s status."}
         </p>
       )}
-      <form action={action} className="card grid gap-4 p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      {paid === "partial" && !order && (
+        <p role="status" className="rounded-2xl border border-warn/40 bg-warn/[0.08] p-4 text-sm text-fg-2">
+          <strong className="text-warn">Less than the full amount arrived.</strong> Your order is saved and nothing is lost. {known ? "Loading your order…" : "Enter your email below to see what we received and what to do next."}
+        </p>
+      )}
+      <form
+        key={known?.id ?? "manual"}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          lookUp(String(data.get("order") ?? ""), String(data.get("email") ?? ""));
+        }}
+        className="card grid gap-4 p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      >
         <div>
           <label htmlFor="t-order" className="text-sm font-semibold">
             Order number
           </label>
-          <input id="t-order" name="order" required defaultValue={params.get("order") ?? ""} placeholder="SS-7Q4K2" autoComplete="off" className="field mt-2 font-mono uppercase" />
+          <input id="t-order" name="order" required defaultValue={orderParam} placeholder="SS-7Q4K2" autoComplete="off" className="field mt-2 font-mono uppercase" />
         </div>
         <div>
           <label htmlFor="t-email" className="text-sm font-semibold">
             Email used for the order
           </label>
-          <input ref={emailRef} id="t-email" name="email" type="email" required autoComplete="email" className="field mt-2" />
+          <input id="t-email" name="email" type="email" required defaultValue={known?.email} autoComplete="email" className="field mt-2" />
         </div>
         <button disabled={pending} className="btn btn-primary h-11">
           {pending ? "Checking…" : "Check status"}
@@ -47,14 +98,17 @@ export function TrackForm() {
         )}
       </form>
 
-      {order && <OrderStatusCard order={order} email={() => emailRef.current?.value ?? ""} />}
+      {order && <OrderStatusCard order={order} email={email} justPaid={paid === "crypto" || paid === "partial"} />}
     </div>
   );
 }
 
-function OrderStatusCard({ order, email }: { order: Extract<TrackResult, { ok: true }>["order"]; email: () => string }) {
+type TrackedOrder = Extract<TrackResult, { ok: true }>["order"];
+
+function OrderStatusCard({ order, email, justPaid }: { order: TrackedOrder; email: string; justPaid: boolean }) {
   const status = isOrderStatus(order.status) ? order.status : "new";
-  const info = statusInfo[status];
+  // For an unpaid crypto order the default "we'll send a payment link" wording doesn't apply.
+  const info = order.crypto && status === "new" ? { ...statusInfo.new, label: "Waiting for payment", detail: "Your order is saved. We start as soon as the full payment is confirmed." } : statusInfo[status];
   const stopped = status === "cancelled" || status === "refunded";
   const step = FLOW.indexOf(status);
   const date = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -74,7 +128,7 @@ function OrderStatusCard({ order, email }: { order: Extract<TrackResult, { ok: t
         </p>
       </div>
 
-      {order.crypto && <CryptoStatus orderId={order.id} crypto={order.crypto} email={email} />}
+      {order.crypto && <CryptoStatus order={order} crypto={order.crypto} email={email} justPaid={justPaid} />}
 
       {!stopped && (
         <ol className="grid grid-cols-4 gap-2 px-6 pt-6">
@@ -129,23 +183,57 @@ function OrderStatusCard({ order, email }: { order: Extract<TrackResult, { ok: t
 }
 
 /** Crypto payment state for crypto orders, with a fresh payment page while it's unpaid. */
-function CryptoStatus({ orderId, crypto, email }: { orderId: string; crypto: { status: string; canPay: boolean }; email: () => string }) {
+function CryptoStatus({ order, crypto, email, justPaid }: { order: TrackedOrder; crypto: NonNullable<TrackedOrder["crypto"]>; email: string; justPaid: boolean }) {
+  const settings = useSettings();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const label = cryptoStatusLabel[crypto.status] ?? "Waiting for payment";
+  const open = order.status === "new" || order.status === "awaiting_payment";
   const done = crypto.status === "finished";
+  // Money arrived, but not (provably) all of it: a person has to settle it.
+  const review = open && ["partially_paid", "mismatch", "redeposit"].includes(crypto.status);
+  // Back from the payment page before its notification reached us.
+  const waiting = open && justPaid && (crypto.status === "created" || crypto.status === "waiting");
+  const label = waiting ? "Checking for your payment…" : (cryptoStatusLabel[crypto.status] ?? "Waiting for payment");
+  const message = `Hi, my crypto payment for order ${order.id} (${formatUsd(order.totalCents)}) shows "${label}".${crypto.received ? ` Received: ${crypto.received}.` : ""} Can you help?`;
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-edge p-6 ${done ? "bg-good/[0.06]" : "bg-panel-2/40"}`}>
+    <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-edge p-6 ${done ? "bg-good/[0.06]" : review ? "bg-warn/[0.08]" : "bg-panel-2/40"}`}>
       <div>
         <p className="text-xs font-semibold tracking-wide text-fg-3 uppercase">Crypto payment</p>
-        <p className={`mt-1 font-semibold ${done ? "text-good" : ""}`}>{label}</p>
+        <p className={`mt-1 font-semibold ${done ? "text-good" : review ? "text-warn" : ""}`}>{label}</p>
+        {review && (
+          <>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-fg-2">
+              {crypto.status === "partially_paid" && (
+                <>
+                  {crypto.received ? (
+                    <>
+                      We received <strong className="text-fg">{crypto.received}</strong>, which is less than the amount asked for this order.{" "}
+                    </>
+                  ) : (
+                    "Less than the full amount arrived. "
+                  )}
+                  This often happens when a wallet or exchange takes its fee out of the amount sent.{" "}
+                </>
+              )}
+              Your order is saved and nothing is lost. Message us and we&apos;ll sort it out with you. Please don&apos;t send another payment first.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {enabledChannels(settings).map((c) => (
+                <a key={c} href={channelHref(settings, c, message, `Crypto payment for order ${order.id}`)} className="btn btn-ghost" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+                  {channelLabels[c]} us
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+        {waiting && <p className="mt-1 text-sm text-fg-2">This can take a few minutes. The page updates by itself, so there&apos;s no need to pay again.</p>}
         {error && (
           <p role="alert" className="mt-1 text-sm text-bad">
             {error}
           </p>
         )}
       </div>
-      {crypto.canPay && (
+      {crypto.canPay && !waiting && (
         <button
           type="button"
           disabled={pending}
@@ -153,7 +241,7 @@ function CryptoStatus({ orderId, crypto, email }: { orderId: string; crypto: { s
           onClick={() =>
             start(async () => {
               setError(null);
-              const r = await cryptoPayLinkAction(orderId, email()).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Try again." }));
+              const r = await cryptoPayLinkAction(order.id, email).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Try again." }));
               if (r.ok) window.location.assign(r.url);
               else setError(r.error);
             })

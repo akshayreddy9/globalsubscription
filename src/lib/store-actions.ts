@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { sendOrderConfirmation } from "@/lib/account/email";
 import { cryptoPaymentForOrder } from "@/lib/db/crypto";
-import { cryptoEnabled } from "@/lib/payments/crypto";
+import { CRYPTO_REVIEW, cryptoEnabled } from "@/lib/payments/crypto";
 import { openCryptoInvoice } from "@/lib/payments/checkout";
 import { absoluteUrl } from "@/lib/seo";
 import { readProducts, readSettings } from "@/lib/db/repo";
@@ -14,6 +14,7 @@ import { currentCustomer } from "@/lib/account/session";
 import { payOrderFromBalance, walletForCustomer } from "@/lib/db/resellers";
 import { clientIp } from "@/lib/ip";
 import { applyCoupon, makeOrderId, normaliseCode, priceCart, type CartLineInput, type PricedLine } from "@/lib/orders/pricing";
+import { coinLabel } from "@/lib/payments/labels";
 import { TAGS } from "@/lib/tags";
 import { credentialsEnabled, seal } from "@/lib/credentials";
 import { purgeOldSignIns, saveSealedSignIn } from "@/lib/db/credentials";
@@ -197,6 +198,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
           amountCents: priced.totalCents,
           description: `${settings.name} order ${id}`,
           successPath: `/track-order?order=${encodeURIComponent(id)}&paid=crypto`,
+          partialPath: `/track-order?order=${encodeURIComponent(id)}&paid=partial`,
           cancelPath: `/track-order?order=${encodeURIComponent(id)}`,
         });
         return pay.ok ? { ...base, payUrl: pay.url } : { ...base, payError: pay.error };
@@ -211,16 +213,17 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
 /* ---------- Tracking ---------- */
 
 /** Crypto statuses where a new payment page must not be offered (money is moving, or needs a human). */
-const CRYPTO_BUSY = ["confirming", "confirmed", "sending", "partially_paid", "mismatch"];
+const CRYPTO_BUSY = ["confirming", "confirmed", "sending", ...CRYPTO_REVIEW];
 
 export type TrackResult =
-  | { ok: true; order: { id: string; status: string; createdAt: string; updatedAt: string; deliveredAt: string | null; lines: PricedLine[]; totalCents: number; discountCents: number; reviewToken: string | null; crypto: { status: string; canPay: boolean } | null } }
+  | { ok: true; order: { id: string; status: string; createdAt: string; updatedAt: string; deliveredAt: string | null; lines: PricedLine[]; totalCents: number; discountCents: number; reviewToken: string | null; crypto: { status: string; canPay: boolean; received: string | null } | null } }
   | { ok: false; error: string };
 
-export async function trackOrderAction(_prev: TrackResult | null, form: FormData): Promise<TrackResult> {
-  if (!(await allow(`track:${await clientIp()}`, 20, HOUR))) return { ok: false, error: "Too many lookups. Please wait a little or message us." };
-  const id = String(form.get("order") ?? "").trim().toUpperCase().replace(/\s+/g, "");
-  const email = String(form.get("email") ?? "").trim().toLowerCase();
+/** `auto`: the page refreshing an order it already shows, which gets its own, larger allowance. */
+export async function trackOrderAction(rawId: string, rawEmail: string, auto = false): Promise<TrackResult> {
+  if (!(await allow(`${auto ? "trackauto" : "track"}:${await clientIp()}`, auto ? 120 : 20, HOUR))) return { ok: false, error: "Too many lookups. Please wait a little or message us." };
+  const id = String(rawId ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  const email = String(rawEmail ?? "").trim().toLowerCase();
   if (!id || !email) return { ok: false, error: "Enter your order number and email." };
   const order = await readOrder(id);
   // Same message whether the order or the email is wrong, so order numbers can't be probed.
@@ -239,7 +242,7 @@ export async function trackOrderAction(_prev: TrackResult | null, form: FormData
       totalCents: order.totalCents,
       discountCents: order.discountCents,
       reviewToken: order.reviewToken,
-      crypto: pay ? { status: pay.status, canPay: open && !pay.settled && cryptoEnabled() && !CRYPTO_BUSY.includes(pay.status) } : null,
+      crypto: pay ? { status: pay.status, canPay: open && !pay.settled && cryptoEnabled() && !CRYPTO_BUSY.includes(pay.status), received: pay.paidAmount && Number(pay.paidAmount) > 0 ? `${pay.paidAmount} ${coinLabel(pay.payCurrency)}`.trim() : null } : null,
     },
   };
 }
@@ -253,7 +256,7 @@ export async function cryptoPayLinkAction(rawId: string, rawEmail: string): Prom
   if (!order || order.customerEmail !== email) return { ok: false, error: "We couldn't find that order. Look it up again." };
   const pay = await cryptoPaymentForOrder(order.id);
   if (!pay || pay.settled || (order.status !== "new" && order.status !== "awaiting_payment")) return { ok: false, error: "This order doesn't need a crypto payment." };
-  if (pay.status === "partially_paid" || pay.status === "mismatch") return { ok: false, error: "Part of a payment arrived for this order. Please message us and we'll sort it out." };
+  if (CRYPTO_REVIEW.includes(pay.status)) return { ok: false, error: "Part of a payment arrived for this order. Please message us and we'll sort it out." };
   if (CRYPTO_BUSY.includes(pay.status)) return { ok: false, error: "Your payment is already confirming. It updates here automatically." };
   const settings = await readSettings();
   return openCryptoInvoice({
@@ -264,6 +267,7 @@ export async function cryptoPayLinkAction(rawId: string, rawEmail: string): Prom
     amountCents: order.totalCents,
     description: `${settings.name} order ${order.id}`,
     successPath: `/track-order?order=${encodeURIComponent(order.id)}&paid=crypto`,
+    partialPath: `/track-order?order=${encodeURIComponent(order.id)}&paid=partial`,
     cancelPath: `/track-order?order=${encodeURIComponent(order.id)}`,
   });
 }

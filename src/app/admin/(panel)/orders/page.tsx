@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, PageTitle } from "@/components/admin/kit";
+import { cryptoStatuses } from "@/lib/db/crypto";
 import { orderStats, readOrders } from "@/lib/db/ops";
 import { formatUsd } from "@/lib/money";
 import { ORDER_STATUSES, isOrderStatus, statusInfo } from "@/lib/orders/pricing";
+import { CRYPTO_REVIEW } from "@/lib/payments/crypto";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -12,6 +14,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const status = typeof sp.status === "string" && isOrderStatus(sp.status) ? sp.status : undefined;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const [orders, stats] = await Promise.all([readOrders({ status, q: q || undefined }), orderStats()]);
+  const crypto = await cryptoStatuses(orders.filter((o) => o.channel === "crypto").map((o) => o.id));
+  const partPaid = (o: { id: string; status: string }) => (o.status === "new" || o.status === "awaiting_payment") && CRYPTO_REVIEW.includes(crypto[o.id] ?? "");
   const tab = (s?: string) => `/admin/orders${s || q ? `?${new URLSearchParams({ ...(s ? { status: s } : {}), ...(q ? { q } : {}) })}` : ""}`;
 
   return (
@@ -82,6 +86,11 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   <td className="px-4 py-3 text-right font-mono">{formatUsd(o.totalCents)}</td>
                   <td className="px-4 py-3">
                     <Badge tone={statusInfo[o.status].tone}>{statusInfo[o.status].label}</Badge>
+                    {partPaid(o) && (
+                      <span className="mt-1 block">
+                        <Badge tone="warn">Check payment</Badge>
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

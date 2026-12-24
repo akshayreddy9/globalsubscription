@@ -49,6 +49,8 @@ export function signIpn(payload: unknown, secret: string): string {
 
 export type IpnPayload = {
   payment_id?: number | string;
+  /** Set on a "re-deposit": a second transfer to an address that was already paid. */
+  parent_payment_id?: number | string | null;
   invoice_id?: number | string | null;
   payment_status?: string;
   order_id?: string | null;
@@ -77,14 +79,26 @@ export function verifyIpn(rawBody: string, signature: string | null, secret: str
 
 /* ---------- When does a payment count? ---------- */
 
-export type CryptoOutcome = "paid" | "partial" | "pending" | "failed" | "mismatch";
+export type CryptoOutcome = "paid" | "partial" | "pending" | "failed" | "mismatch" | "redeposit";
+
+/** Whether this is a second transfer to an address that was already used. */
+export function isRedeposit(p: IpnPayload): boolean {
+  const parent = String(p.parent_payment_id ?? "");
+  return parent !== "" && parent !== "0" && parent !== String(p.payment_id ?? "");
+}
+
+/** Statuses the team has to look at: money arrived, but not (provably) the full amount. */
+export const CRYPTO_REVIEW = ["partially_paid", "mismatch", "redeposit"];
 
 /**
  * Only `finished` (the provider has sent the money on) counts as paid, and only when the
  * notification is for this payment and its price matches what we asked for, in USD.
+ * A re-deposit never counts by itself: it repeats the full price and can be "finished" whatever
+ * amount was sent, so NOWPayments advises against delivering on it. The team checks the total.
  */
 export function outcomeFor(p: IpnPayload, expected: { ref: string; amountCents: number }): CryptoOutcome {
   const status = String(p.payment_status ?? "").toLowerCase();
+  if (isRedeposit(p)) return status === "finished" || status === "partially_paid" ? "redeposit" : "pending";
   if (status === "failed" || status === "expired" || status === "refunded") return "failed";
   if (status === "partially_paid") return "partial";
   if (status !== "finished") return "pending";

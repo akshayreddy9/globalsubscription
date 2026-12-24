@@ -112,5 +112,6 @@ export async function cryptoTopUpAction(amountCents: number): Promise<{ ok: true
     description: `${settings.name} balance top-up`,
     successPath: "/account?topup=crypto",
     cancelPath: "/account",
+    partialPath: "/account?topup=partial",
   });
 }
