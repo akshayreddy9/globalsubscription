@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/admin/kit";
+import { cryptoStatuses } from "@/lib/db/crypto";
 import { dailyOrderTotals, openCounts, orderStats, readOrders, type DayTotal } from "@/lib/db/ops";
 import { readCategories, readPolicies, readProducts, readRedirects, readSettings } from "@/lib/db/repo";
 import { statusInfo } from "@/lib/orders/pricing";
+import { needsPaymentCheck } from "@/lib/payments/crypto";
 import { Badge } from "@/components/admin/kit";
 import { formatUsd } from "@/lib/money";
 
@@ -21,6 +23,7 @@ export default async function Dashboard() {
     readOrders({ limit: 6 }),
     dailyOrderTotals(14),
   ]);
+  const crypto = await cryptoStatuses(recent.filter((o) => o.channel === "crypto").map((o) => o.id));
   const live = rows.filter((r) => r.active);
   const plans = live.flatMap((r) => r.product.plans.map((p) => ({ product: r.product, plan: p })));
   const outOfStock = plans.filter((x) => !x.plan.inStock);
@@ -40,7 +43,7 @@ export default async function Dashboard() {
   const pct = Math.round((doneCount / checks.length) * 100);
 
   const tiles = [
-    { label: "New orders", value: String(stats.newCount), sub: [stats.toDeliver ? `${stats.toDeliver} paid, to deliver` : "", stats.awaiting ? `${stats.awaiting} awaiting payment` : ""].filter(Boolean).join(" · ") || "Nothing waiting", href: stats.toDeliver && !stats.newCount ? "/admin/orders?status=paid" : "/admin/orders?status=new", accent: stats.newCount + stats.toDeliver ? "from-lime/30" : "from-lime/10" },
+    { label: "New orders", value: String(stats.newCount), sub: [stats.newCount ? "Not paid yet" : "", stats.toDeliver ? `${stats.toDeliver} paid, to deliver` : "", stats.awaiting ? `${stats.awaiting} awaiting payment` : ""].filter(Boolean).join(" · ") || "Nothing waiting", href: stats.toDeliver && !stats.newCount ? "/admin/orders?status=paid" : "/admin/orders?status=new", accent: stats.newCount + stats.toDeliver ? "from-lime/30" : "from-lime/10" },
     { label: "Paid, last 30 days", value: formatUsd(stats.paid30Cents), sub: `${stats.orders30} orders · ${stats.delivered} delivered all-time`, href: "/admin/orders", accent: "from-good/20" },
     { label: "Needs a reply", value: String(open.pendingReviews + open.openRequests), sub: `${open.pendingReviews} reviews · ${open.openRequests} requests`, href: open.pendingReviews ? "/admin/reviews" : "/admin/requests", accent: open.pendingReviews + open.openRequests ? "from-coral/30" : "from-sky/15" },
     { label: "Live products", value: String(live.length), sub: `${outOfStock.length} plan(s) out of stock · ${categories.length} categories · ${Object.keys(redirects).length} redirects`, href: "/admin/products", accent: "from-[#b48cff]/25" },
@@ -96,6 +99,7 @@ export default async function Dashboard() {
                     {o.customerName} · {o.lines.map((l) => l.title).join(", ")}
                   </span>
                   <span className="font-mono">{formatUsd(o.totalCents)}</span>
+                  {needsPaymentCheck(o.status, crypto[o.id]) && <Badge tone="warn">Check payment</Badge>}
                   <Badge tone={statusInfo[o.status].tone}>{statusInfo[o.status].label}</Badge>
                 </Link>
               </li>

@@ -101,7 +101,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 /** Customer-facing wording for each status. */
 export const statusInfo: Record<OrderStatus, { label: string; detail: string; tone: "neutral" | "warn" | "good" | "bad" | "lime" }> = {
-  new: { label: "Received", detail: "We've got your order request and will confirm availability shortly.", tone: "lime" },
+  new: { label: "Not paid yet", detail: "We've got your order request and will confirm availability shortly.", tone: "warn" },
   awaiting_payment: { label: "Awaiting payment", detail: "We've sent you a secure payment link. Delivery starts as soon as payment is confirmed.", tone: "warn" },
   paid: { label: "Paid — delivering", detail: "Payment confirmed. Your activation is on its way.", tone: "neutral" },
   delivered: { label: "Delivered", detail: "Your order has been delivered. It's covered by the warranty shown on the product page.", tone: "good" },
