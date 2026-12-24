@@ -14,6 +14,8 @@ export type InvoiceRequest = {
   ipnUrl: string;
   successUrl: string;
   cancelUrl: string;
+  /** Where the customer goes when they sent less than the price. */
+  partialUrl: string;
 };
 
 export async function createInvoice(r: InvoiceRequest): Promise<{ ok: true; id: string; url: string } | { ok: false; error: string }> {
@@ -31,6 +33,7 @@ export async function createInvoice(r: InvoiceRequest): Promise<{ ok: true; id: 
         ipn_callback_url: r.ipnUrl,
         success_url: r.successUrl,
         cancel_url: r.cancelUrl,
+        partially_paid_url: r.partialUrl,
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",

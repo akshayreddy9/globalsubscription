@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { readCryptoPayment, recordCryptoStatus, settleCryptoPayment } from "@/lib/db/crypto";
-import { cryptoConfig, outcomeFor, verifyIpn } from "@/lib/payments/crypto";
+import { cryptoConfig, isRedeposit, outcomeFor, verifyIpn } from "@/lib/payments/crypto";
 import { fetchPayment } from "@/lib/payments/nowpayments";
 import { TAGS } from "@/lib/tags";
 
@@ -34,10 +34,15 @@ export async function POST(request: Request): Promise<Response> {
   // Second opinion straight from the API, when it can be read.
   if (payment.payment_id != null) {
     const fresh = await fetchPayment(String(payment.payment_id));
-    if (fresh && (fresh.order_id == null || String(fresh.order_id) === ref)) payment = { ...payment, ...fresh, order_id: ref };
+    if (fresh && (fresh.order_id == null || String(fresh.order_id) === ref)) payment = { ...payment, ...fresh, order_id: ref, parent_payment_id: payment.parent_payment_id ?? fresh.parent_payment_id };
   }
 
   const outcome = outcomeFor(payment, { ref, amountCents: ours.amountCents });
+  if (isRedeposit(payment)) {
+    // Keep the first payment's id and amount on record; just flag that more money arrived.
+    if (outcome === "redeposit") await recordCryptoStatus(ref, { status: "redeposit", paymentId: null, payCurrency: null, paidAmount: null });
+    return reply({ ok: true });
+  }
   await recordCryptoStatus(ref, {
     status: outcome === "mismatch" ? "mismatch" : String(payment.payment_status ?? "waiting").toLowerCase().slice(0, 30),
     paymentId: payment.payment_id != null ? String(payment.payment_id).slice(0, 40) : null,

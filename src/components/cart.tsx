@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { officialPriceCents, perMonthCents, savingPercent, type Product } from "@/lib/catalog/logic";
-import { addToCart, clearCart, maxQtyFor, setLineQty, useCart, usePrefs } from "@/lib/client/store";
+import { addToCart, clearCart, maxQtyFor, rememberOrder, setLineQty, useCart, useLastOrder, usePrefs } from "@/lib/client/store";
 import { formatEstimate, formatUsd } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
 import type { Channel } from "@/lib/contact";
@@ -222,6 +222,7 @@ function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; 
 
 export function CartView({ products, crypto = false, secureLogin = false }: { products: Product[]; crypto?: boolean; secureLogin?: boolean }) {
   const cart = useCart();
+  const lastOrder = useLastOrder();
   const prefs = usePrefs();
   const settings = useSettings();
   const formRef = useRef<HTMLFormElement>(null);
@@ -300,10 +301,23 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
           <Icon name="cart" className="size-7" />
         </span>
         <h2 className="mt-5 text-xl font-extrabold">Your cart is empty</h2>
-        <p className="mt-2 text-fg-2">Browse subscriptions and add a plan to get started.</p>
-        <Link href="/shop" className="btn btn-primary mt-6">
-          Browse subscriptions
-        </Link>
+        {lastOrder ? (
+          <>
+            <p className="mt-2 text-fg-2">
+              Paid for order <span className="font-mono font-semibold text-fg">{lastOrder.id}</span> with crypto? Check whether your payment arrived.
+            </p>
+            <Link href={`/track-order?order=${encodeURIComponent(lastOrder.id)}`} className="btn btn-primary mt-6">
+              Check payment status
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-fg-2">Browse subscriptions and add a plan to get started.</p>
+            <Link href="/shop" className="btn btn-primary mt-6">
+              Browse subscriptions
+            </Link>
+          </>
+        )}
       </div>
     );
   }
@@ -358,6 +372,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
         error: "We couldn't reach the store. Check your connection and try again.",
       }));
       if (!result.ok) return setOrderError(result.error);
+      rememberOrder(result.orderId, customer.email);
       clearCart();
       if (result.payUrl) {
         // Off to the NOWPayments page; it sends the customer back to the tracking page afterwards.
@@ -505,7 +520,12 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
             <>
               <BalanceOption account={account} totalCents={shownTotal} paying={paying} onPay={payFromBalance} />
               {crypto && <CryptoOption totalCents={shownTotal} busy={cryptoBusy} onPay={payWithCrypto} />}
-              <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
+              <div className="grid gap-2">
+                <p className="text-sm text-fg-2">
+                  {crypto ? "Prefer another way to pay? Send us your order and our team replies with a secure payment link." : "Send us your order. Our team confirms it and replies with a secure payment link."}
+                </p>
+                <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
+              </div>
             </>
           )}
           {orderError && (
@@ -515,7 +535,6 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
           )}
           <p className="flex gap-2 text-xs leading-relaxed text-fg-3">
             <Icon name="lock" className="size-4 shrink-0" />
-            Your order is sent to our team, who confirm it and reply with a secure payment link.{" "}
             {secureLogin ? "Account passwords go only in the encrypted fields above — never in the note or in chat messages." : "Never put a password in the note — our team arranges sign-in with you privately."}
           </p>
           <GuaranteeBadges />
@@ -613,7 +632,7 @@ function CryptoOption({ totalCents, busy, onPay }: { totalCents: number; busy: b
       <button type="button" disabled={busy} onClick={onPay} className="btn btn-primary w-full">
         {busy ? "Opening payment page…" : `Pay ${formatUsd(totalCents)} with crypto`}
       </button>
-      <p className="text-xs text-fg-3">USDT, BTC, ETH and many more. Confirmed automatically — your order is marked paid as soon as the payment clears. Or send the order request below.</p>
+      <p className="text-xs text-fg-3">USDT, BTC, ETH and many more. Confirmed automatically — your order is marked paid as soon as the payment clears. Make sure the full amount shown arrives: some wallets and exchanges take their fee out of what you send.</p>
     </div>
   );
 }

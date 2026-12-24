@@ -11,6 +11,7 @@ import { readSettings } from "@/lib/db/repo";
 import { apiOrderFor, walletPaymentFor } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { statusInfo } from "@/lib/orders/pricing";
+import { CRYPTO_REVIEW } from "@/lib/payments/crypto";
 import { cryptoStatusLabel } from "@/lib/payments/labels";
 import { absoluteUrl } from "@/lib/seo";
 
@@ -130,13 +131,13 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
             <section className={`rounded-2xl border p-5 sm:p-6 ${crypto.settled ? "border-lime/25 bg-lime/[0.04]" : "border-white/[0.07] bg-white/[0.02]"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-sans text-base font-extrabold tracking-normal">Crypto payment (NOWPayments)</h2>
-                <Badge tone={crypto.settled ? "good" : ["partially_paid", "mismatch", "failed", "expired"].includes(crypto.status) ? "warn" : "neutral"}>{cryptoStatusLabel[crypto.status] ?? crypto.status}</Badge>
+                <Badge tone={crypto.settled ? "good" : [...CRYPTO_REVIEW, "failed", "expired"].includes(crypto.status) ? "warn" : "neutral"}>{cryptoStatusLabel[crypto.status] ?? crypto.status}</Badge>
               </div>
               <p className="mt-1 text-sm text-fg-2">
                 {crypto.settled
                   ? "Paid and confirmed automatically. Deliver it and mark it Delivered."
-                  : crypto.status === "partially_paid" || crypto.status === "mismatch"
-                    ? "Only part of the amount arrived, or it didn't match. Check the payment in your NOWPayments dashboard and settle it with the customer."
+                  : CRYPTO_REVIEW.includes(crypto.status)
+                    ? "Money arrived, but not the exact amount in one payment. Check the total in your NOWPayments dashboard. If you're happy to accept it, set the order to Paid; otherwise agree the rest or a refund with the customer."
                     : "The order is marked paid automatically once the payment is confirmed. No payment link is needed."}{" "}
                 Refunds for crypto payments are made from the NOWPayments dashboard.
               </p>

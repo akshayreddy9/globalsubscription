@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { __resetForTests, db, one, run } from "@/lib/db/client";
-import { createCryptoPayment, readCryptoPayment, recordCryptoStatus, settleCryptoPayment } from "@/lib/db/crypto";
+import { createCryptoPayment, cryptoStatuses, readCryptoPayment, recordCryptoStatus, settleCryptoPayment } from "@/lib/db/crypto";
 import { createReseller } from "@/lib/db/resellers";
+import { coinLabel } from "./labels";
 import { cryptoConfig, outcomeFor, signIpn, sortDeep, verifyIpn } from "./crypto";
 
 const SECRET = "test-ipn-secret";
@@ -16,6 +17,12 @@ describe("crypto config", () => {
     expect(cryptoConfig({ NOWPAYMENTS_API_KEY: "k", NOWPAYMENTS_IPN_SECRET: " " })).toBeNull();
     expect(cryptoConfig({ NOWPAYMENTS_API_KEY: "k", NOWPAYMENTS_IPN_SECRET: "s" })?.baseUrl).toBe("https://api.nowpayments.io/v1");
     expect(cryptoConfig({ NOWPAYMENTS_API_KEY: "k", NOWPAYMENTS_IPN_SECRET: "s", NOWPAYMENTS_SANDBOX: "1" })?.baseUrl).toBe("https://api-sandbox.nowpayments.io/v1");
+  });
+});
+
+describe("coin names", () => {
+  it("are readable", () => {
+    expect(["usdttrc20", "usdcmatic", "btc", null].map(coinLabel)).toEqual(["USDT (TRC20)", "USDC (MATIC)", "BTC", ""]);
   });
 });
 
@@ -56,6 +63,15 @@ describe("when a payment counts", () => {
     for (const s of ["waiting", "confirming", "confirmed", "sending", undefined]) expect(outcomeFor({ ...base, payment_status: s }, expected)).toBe("pending");
     expect(outcomeFor({ ...base, payment_status: "partially_paid" }, expected)).toBe("partial");
     for (const s of ["failed", "expired", "refunded"]) expect(outcomeFor({ ...base, payment_status: s }, expected)).toBe("failed");
+  });
+
+  it("never counts a second transfer to a used address as full payment", () => {
+    // NOWPayments repeats the full price on a re-deposit and may call it finished for any amount.
+    const again = { ...base, payment_id: 2, parent_payment_id: 1 };
+    expect(outcomeFor({ ...again, payment_status: "finished", actually_paid: 0.01 }, expected)).toBe("redeposit");
+    expect(outcomeFor({ ...again, payment_status: "partially_paid" }, expected)).toBe("redeposit");
+    expect(outcomeFor({ ...again, payment_status: "confirming" }, expected)).toBe("pending");
+    for (const none of [null, undefined, "", 0, 2]) expect(outcomeFor({ ...again, parent_payment_id: none, payment_status: "finished" }, expected)).toBe("paid");
   });
 
   it("refuses a finished payment that doesn't match what we asked for", () => {
@@ -123,6 +139,18 @@ describe("applying payments once", () => {
     expect(await settleCryptoPayment("TU-TEST1")).toEqual({ applied: false });
     expect((await one<{ b: number }>("SELECT balance_cents AS b FROM resellers WHERE id = ?", [id]))?.b).toBe(2500);
     expect((await one<{ n: number }>("SELECT COUNT(*) AS n FROM reseller_ledger WHERE reseller_id = ? AND kind = 'topup'", [id]))?.n).toBe(1);
+  });
+
+  it("keeps a part payment on record when another attempt expires, and still settles a full one", async () => {
+    await createCryptoPayment({ ref: "SS-PART1", kind: "order", orderId: "SS-PART1", resellerId: null, amountCents: 249 });
+    await recordCryptoStatus("SS-PART1", { status: "partially_paid", paymentId: "1", payCurrency: "usdttrc20", paidAmount: "2.4" });
+    await recordCryptoStatus("SS-PART1", { status: "expired", paymentId: "2", payCurrency: "btc", paidAmount: "0" });
+    expect(await readCryptoPayment("SS-PART1")).toMatchObject({ status: "partially_paid", paymentId: "1", paidAmount: "2.4", settled: false });
+    expect(await cryptoStatuses(["SS-PART1", "SS-NONE"])).toEqual({ "SS-PART1": "partially_paid" });
+    await recordCryptoStatus("SS-PART1", { status: "redeposit", paymentId: null, payCurrency: null, paidAmount: null });
+    expect(await readCryptoPayment("SS-PART1")).toMatchObject({ status: "redeposit", paymentId: "1", paidAmount: "2.4" });
+    await recordCryptoStatus("SS-PART1", { status: "finished", paymentId: "3", payCurrency: "usdttrc20", paidAmount: "2.49" });
+    expect(await settleCryptoPayment("SS-PART1")).toMatchObject({ applied: true });
   });
 
   it("ignores payments it doesn't know", async () => {

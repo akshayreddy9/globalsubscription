@@ -12,11 +12,20 @@ export const metadata: Metadata = {
 
 export default async function CartPage() {
   const products = await listProducts();
+  const crypto = cryptoEnabled();
   return (
     <>
-      <PageHeader eyebrow="Checkout" title="Your cart" intro="Review your plans, then send your order to our team. We confirm it and reply with a secure payment link." />
+      <PageHeader
+        eyebrow="Checkout"
+        title="Your cart"
+        intro={
+          crypto
+            ? "Review your plans, then pay with crypto here, or send us your order to pay another way."
+            : "Review your plans, then send your order to our team. We confirm it and reply with a secure payment link."
+        }
+      />
       <div className="container-x pt-10">
-        <CartView products={products} crypto={cryptoEnabled()} secureLogin={credentialsEnabled()} />
+        <CartView products={products} crypto={crypto} secureLogin={credentialsEnabled()} />
       </div>
     </>
   );

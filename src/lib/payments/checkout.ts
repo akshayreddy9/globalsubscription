@@ -16,6 +16,7 @@ export async function openCryptoInvoice(p: {
   description: string;
   successPath: string;
   cancelPath: string;
+  partialPath: string;
 }): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   await createCryptoPayment({ ref: p.ref, kind: p.kind, orderId: p.orderId, resellerId: p.resellerId, amountCents: p.amountCents });
   const invoice = await createInvoice({
@@ -25,6 +26,7 @@ export async function openCryptoInvoice(p: {
     ipnUrl: absoluteUrl("/api/payments/nowpayments"),
     successUrl: absoluteUrl(p.successPath),
     cancelUrl: absoluteUrl(p.cancelPath),
+    partialUrl: absoluteUrl(p.partialPath),
   });
   if (!invoice.ok) return invoice;
   await saveInvoice(p.ref, invoice.id, invoice.url);

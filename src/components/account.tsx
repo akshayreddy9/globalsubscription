@@ -187,6 +187,11 @@ export function AddBalance({ hasBalance, links, crypto = false }: { hasBalance: 
           <strong className="text-lime">Thanks!</strong> Your crypto payment is being confirmed. The balance goes up automatically once it clears, usually within a few minutes. Refresh this page to check.
         </p>
       )}
+      {params.get("topup") === "partial" && (
+        <p role="status" className="rounded-xl border border-warn/40 bg-warn/[0.08] p-3 text-sm text-fg-2">
+          <strong className="text-warn">Less than the full amount arrived,</strong> so your balance hasn&apos;t gone up yet. Nothing is lost: message us and we&apos;ll sort it out. Please don&apos;t send another payment first.
+        </p>
+      )}
       <button
         type="button"
         disabled={pending}

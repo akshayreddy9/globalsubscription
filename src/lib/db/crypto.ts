@@ -75,12 +75,24 @@ export async function cryptoTopUps(resellerId: number, limit = 10): Promise<Cryp
   return rows.map(toPayment);
 }
 
-/** Stores the latest status from the provider. A settled payment keeps its final status. */
+/** Crypto status per order, for flagging part-paid ones in the admin's order list. */
+export async function cryptoStatuses(orderIds: string[]): Promise<Record<string, string>> {
+  if (!orderIds.length) return {};
+  const rows = await all<{ order_id: string; status: string }>(`SELECT order_id, status FROM crypto_payments WHERE kind = 'order' AND order_id IN (${orderIds.map(() => "?").join(", ")})`, orderIds);
+  return Object.fromEntries(rows.map((r) => [r.order_id, r.status]));
+}
+
+/**
+ * Stores the latest status from the provider. A settled payment keeps its final status, and once
+ * money has arrived, an unpaid attempt (e.g. a second coin opened on the same page that expires)
+ * can't hide it.
+ */
 export async function recordCryptoStatus(ref: string, s: { status: string; paymentId: string | null; payCurrency: string | null; paidAmount: string | null }): Promise<void> {
   await run(
     `UPDATE crypto_payments SET status = ?, payment_id = COALESCE(?, payment_id), pay_currency = COALESCE(?, pay_currency),
-       paid_amount = COALESCE(?, paid_amount), updated_at = ? WHERE ref = ? AND settled = 0`,
-    [s.status, s.paymentId, s.payCurrency, s.paidAmount, now(), ref],
+       paid_amount = COALESCE(?, paid_amount), updated_at = ? WHERE ref = ? AND settled = 0
+       AND NOT (status IN ('partially_paid', 'mismatch', 'redeposit') AND ? IN ('created', 'waiting', 'expired', 'failed'))`,
+    [s.status, s.paymentId, s.payCurrency, s.paidAmount, now(), ref, s.status],
   );
 }
 
