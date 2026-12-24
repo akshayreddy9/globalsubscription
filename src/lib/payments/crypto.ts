@@ -90,6 +90,11 @@ export function isRedeposit(p: IpnPayload): boolean {
 /** Statuses the team has to look at: money arrived, but not (provably) the full amount. */
 export const CRYPTO_REVIEW = ["partially_paid", "mismatch", "redeposit"];
 
+/** Whether an order is still open while crypto money that needs checking has arrived for it. */
+export function needsPaymentCheck(orderStatus: string, cryptoStatus: string | undefined): boolean {
+  return (orderStatus === "new" || orderStatus === "awaiting_payment") && CRYPTO_REVIEW.includes(cryptoStatus ?? "");
+}
+
 /**
  * Only `finished` (the provider has sent the money on) counts as paid, and only when the
  * notification is for this payment and its price matches what we asked for, in USD.

@@ -135,7 +135,7 @@ function OrderStatusCard({ order, email, justPaid }: { order: TrackedOrder; emai
           {FLOW.map((s, i) => (
             <li key={s} className="grid gap-2">
               <span className={`h-1.5 rounded-full ${i <= step ? "bg-lime" : "bg-edge"}`} />
-              <span className={`text-[11px] font-semibold sm:text-xs ${i <= step ? "text-fg" : "text-fg-3"}`}>{statusInfo[s].label}</span>
+              <span className={`text-[11px] font-semibold sm:text-xs ${i <= step ? "text-fg" : "text-fg-3"}`}>{s === "new" ? "Order placed" : statusInfo[s].label}</span>
             </li>
           ))}
         </ol>

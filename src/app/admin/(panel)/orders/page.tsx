@@ -5,7 +5,7 @@ import { cryptoStatuses } from "@/lib/db/crypto";
 import { orderStats, readOrders } from "@/lib/db/ops";
 import { formatUsd } from "@/lib/money";
 import { ORDER_STATUSES, isOrderStatus, statusInfo } from "@/lib/orders/pricing";
-import { CRYPTO_REVIEW } from "@/lib/payments/crypto";
+import { needsPaymentCheck } from "@/lib/payments/crypto";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -15,7 +15,6 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const [orders, stats] = await Promise.all([readOrders({ status, q: q || undefined }), orderStats()]);
   const crypto = await cryptoStatuses(orders.filter((o) => o.channel === "crypto").map((o) => o.id));
-  const partPaid = (o: { id: string; status: string }) => (o.status === "new" || o.status === "awaiting_payment") && CRYPTO_REVIEW.includes(crypto[o.id] ?? "");
   const tab = (s?: string) => `/admin/orders${s || q ? `?${new URLSearchParams({ ...(s ? { status: s } : {}), ...(q ? { q } : {}) })}` : ""}`;
 
   return (
@@ -24,7 +23,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {[
-          ["Waiting for you", String(stats.newCount), "new requests to confirm"],
+          ["Waiting for you", String(stats.newCount), "new orders, not paid yet"],
           ["Awaiting payment", String(stats.awaiting), "payment link sent"],
           ["Paid, last 30 days", formatUsd(stats.paid30Cents), `${stats.orders30} paid or delivered orders`],
         ].map(([label, value, sub]) => (
@@ -86,7 +85,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   <td className="px-4 py-3 text-right font-mono">{formatUsd(o.totalCents)}</td>
                   <td className="px-4 py-3">
                     <Badge tone={statusInfo[o.status].tone}>{statusInfo[o.status].label}</Badge>
-                    {partPaid(o) && (
+                    {needsPaymentCheck(o.status, crypto[o.id]) && (
                       <span className="mt-1 block">
                         <Badge tone="warn">Check payment</Badge>
                       </span>
