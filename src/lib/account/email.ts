@@ -49,8 +49,8 @@ export async function sendOrderConfirmation(o: OrderEmail): Promise<boolean> {
       from: fromAddress(o.storeName),
       to: o.to,
       subject: `Order ${o.orderId} received — ${o.storeName}`,
-      text: [`Thanks for your order!`, ``, `Order number: ${o.orderId}`, ``, ...items, `Total: ${usd(o.totalCents)}`, ``, next, ``, `Track it any time: ${o.trackUrl}`, ``, `We will never ask for your account passwords.`].join("\n"),
-      html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#111;line-height:1.5"><p>Thanks for your order!</p><p>Order number: <strong style="font-family:monospace;font-size:18px">${escapeHtml(o.orderId)}</strong></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul><p><strong>Total: ${usd(o.totalCents)}</strong></p><p>${escapeHtml(next)}</p><p><a href="${escapeHtml(o.trackUrl)}">Track your order</a></p><p style="color:#555">We will never ask for your account passwords.</p></div>`,
+      text: [`Thanks for your order!`, ``, `Order number: ${o.orderId}`, ``, ...items, `Total: ${usd(o.totalCents)}`, ``, next, ``, `Track it any time: ${o.trackUrl}`, ``, `We will never ask for your password by email or chat.`].join("\n"),
+      html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#111;line-height:1.5"><p>Thanks for your order!</p><p>Order number: <strong style="font-family:monospace;font-size:18px">${escapeHtml(o.orderId)}</strong></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul><p><strong>Total: ${usd(o.totalCents)}</strong></p><p>${escapeHtml(next)}</p><p><a href="${escapeHtml(o.trackUrl)}">Track your order</a></p><p style="color:#555">We will never ask for your password by email or chat.</p></div>`,
     });
     return true;
   } catch (err) {
@@ -72,7 +72,7 @@ export async function sendLoginCode(to: string, code: string, storeName: string)
       from: fromAddress(storeName),
       to,
       subject: `${code} is your ${storeName} sign-in code`,
-      text: `Your ${storeName} sign-in code is ${code}\n\nIt works once, for 10 minutes. If you didn't ask for it, you can ignore this email.\n\nWe will never ask for your password.`,
+      text: `Your ${storeName} sign-in code is ${code}\n\nIt works once, for 10 minutes. If you didn't ask for it, you can ignore this email.\n\nWe will never ask for your password by email or chat.`,
       html: `<div style="font-family:system-ui,sans-serif;font-size:16px;color:#111"><p>Your ${escapeHtml(storeName)} sign-in code is</p><p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:8px 0">${code}</p><p style="color:#555">It works once, for 10 minutes. If you didn't ask for it, you can ignore this email.</p></div>`,
     });
     return { ok: true };
