@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { channelHref, channelLabels, enabledChannels, type Channel } from "@/lib/contact";
+import { channelHref, channelIcons, channelStyles, channelLabels, enabledChannels, type Channel } from "@/lib/contact";
 import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
@@ -22,7 +22,7 @@ export function ChannelButtons({
   onSent?: (channel: Channel) => void;
   verb?: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<Channel | null>(null);
   const settings = useSettings();
 
   const [busy, setBusy] = useState(false);
@@ -48,14 +48,14 @@ export function ChannelButtons({
       return;
     }
     const go = (url: string) => (tab ? tab.location.replace(url) : window.open(url, "_blank", "noopener"));
-    if (channel === "telegram") {
+    if (channel === "telegram" || channel === "instagram") {
       try {
         await navigator.clipboard.writeText(message);
-        setCopied(true);
+        setCopied(channel);
       } catch {
         /* clipboard blocked — the chat still opens */
       }
-      go(channelHref(settings, "telegram"));
+      go(channelHref(settings, channel));
     } else if (channel === "whatsapp") {
       go(channelHref(settings, "whatsapp", message));
     } else {
@@ -64,23 +64,17 @@ export function ChannelButtons({
     onSent?.(channel);
   }
 
-  const style: Record<Channel, string> = {
-    whatsapp: "bg-[#25d366] text-[#052e14] hover:brightness-110",
-    telegram: "bg-[#2aabee] text-[#03203a] hover:brightness-110",
-    email: "btn-ghost",
-  };
-
   return (
     <div>
       <div className="flex flex-col gap-2.5">
         {enabledChannels(settings).map((c, i) => (
-          <button key={c} type="button" disabled={busy} onClick={() => send(c)} className={`btn h-12 w-full text-base ${i === 0 && c === "email" ? "btn-primary" : style[c]}`}>
-            <Icon name={c === "email" ? "mail" : "chat"} className="size-5" />
+          <button key={c} type="button" disabled={busy} onClick={() => send(c)} className={`btn h-12 w-full text-base ${i === 0 && c === "email" ? "btn-primary" : channelStyles[c]}`}>
+            <Icon name={channelIcons[c]} className="size-5" />
             {busy ? "Saving your order…" : `${verb} via ${channelLabels[c]}`}
           </button>
         ))}
       </div>
-      {copied && <p className="mt-3 text-sm text-good">Message copied — paste it into the Telegram chat that just opened.</p>}
+      {copied && <p className="mt-3 text-sm text-good">Message copied — {copied === "instagram" ? "tap Message on the Instagram page that just opened and paste it." : "paste it into the Telegram chat that just opened."}</p>}
     </div>
   );
 }

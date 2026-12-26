@@ -32,7 +32,7 @@ export default async function Dashboard() {
   const checks = [
     { done: !settings.previewMode, label: "Turn off preview mode", hint: "The banner says prices are samples until you switch it off.", href: "/admin/settings#identity" },
     { done: !settings.contact.email.endsWith("@example.com"), label: "Set your real support email", href: "/admin/settings#contact" },
-    { done: Boolean(settings.contact.whatsapp || settings.contact.telegram), label: "Add WhatsApp or Telegram", hint: "Most buyers in this market order by chat.", href: "/admin/settings#contact" },
+    { done: Boolean(settings.contact.whatsapp || settings.contact.telegram || settings.contact.instagram), label: "Add WhatsApp, Telegram or Instagram", hint: "They show as support buttons across the store.", href: "/admin/settings#contact" },
     { done: !/to be confirmed/i.test(settings.legalEntity) && settings.legalEntity.length > 0, label: "Add your legal business name", href: "/admin/settings#identity" },
     { done: Boolean(settings.registration), label: "Add a registration / GST number", hint: "Competitors show theirs in the footer to build trust.", href: "/admin/settings#identity" },
     { done: policies.length > 0 && policies.every((p) => p.reviewed), label: "Have your policies reviewed", hint: `${policies.filter((p) => !p.reviewed).length} still marked draft (hidden from search).`, href: "/admin/policies" },

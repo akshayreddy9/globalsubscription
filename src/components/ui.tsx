@@ -19,6 +19,9 @@ const ICONS = {
   bolt: "M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z",
   refresh: "M20 11a8 8 0 0 0-14.6-4.5L4 8m0-4v4h4m-4 5a8 8 0 0 0 14.6 4.5L20 16m0 4v-4h-4",
   chat: "M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5v-10Z",
+  whatsapp: "M3.5 20.5 5 16.3A8.5 8.5 0 1 1 8.1 19.3L3.5 20.5ZM9 8.2c-.9.9-.6 2.8 1.3 4.8s3.9 2.4 4.8 1.5l.5-.6-1.9-1.4-1 .7c-.8-.3-1.9-1.4-2.2-2.2l.7-1L9.8 7.7 9 8.2Z",
+  telegram: "M21 4 3 11l5.5 2.2L17 7l-6.5 8 6 4.5L21 4ZM8.5 13.2l1 5.8 2.7-2.8",
+  instagram: "M8 3.5h8A4.5 4.5 0 0 1 20.5 8v8a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 16V8A4.5 4.5 0 0 1 8 3.5Zm4 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM16.8 7.2h.01",
   box: "M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 0v18M4 7l8 4 8-4",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13V11Z",
   sparkle: "M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M18 6l-2.5 2.5m-7 7L6 18",
@@ -95,14 +98,19 @@ export function GuaranteeBadges({ className = "" }: { className?: string }) {
 
 /** Points buyers of several subscriptions to the team; bulk discounts are agreed by message. */
 export function BulkNote({ className = "" }: { className?: string }) {
+  return <ContactNote icon="cart" title="Buying in bulk?" text="Bulk orders can get a discount. Contact us before you order." className={className} />;
+}
+
+/** A short question and answer that links to the contact page. */
+export function ContactNote({ icon, title, text, className = "" }: { icon: IconName; title: string; text: string; className?: string }) {
   return (
     <Link href="/contact" className={`group flex items-center gap-3 rounded-2xl border border-edge bg-panel-2/40 p-3.5 transition hover:border-lime ${className}`}>
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-lime/15 text-lime">
-        <Icon name="cart" className="size-5" />
+        <Icon name={icon} className="size-5" />
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-sm font-extrabold">Buying in bulk?</span>
-        <span className="block text-xs text-fg-2">Bulk orders can get a discount. Contact us before you order.</span>
+        <span className="block text-sm font-extrabold">{title}</span>
+        <span className="block text-xs text-fg-2">{text}</span>
       </span>
       <Icon name="arrow" className="size-4 shrink-0 text-fg-3 transition group-hover:text-lime" />
     </Link>

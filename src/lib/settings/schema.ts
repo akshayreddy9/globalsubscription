@@ -28,6 +28,8 @@ export const siteSettingsSchema = z.object({
     whatsapp: z.string().trim().regex(/^\d{0,15}$/, "Digits only, with country code (e.g. 919876543210)"),
     /** Username without "@". Empty hides Telegram. */
     telegram: z.string().trim().regex(/^[A-Za-z0-9_]{0,32}$/, "Username only, without @"),
+    /** Username without "@". Empty hides Instagram. */
+    instagram: z.string().trim().regex(/^[A-Za-z0-9_.]{0,30}$/, "Username only, without @"),
   }),
   supportHours: z.object({ timeZone: z.string().min(1), open: hhmm, close: hhmm }),
   /** Typical first reply during team hours, shown next to chat buttons. */

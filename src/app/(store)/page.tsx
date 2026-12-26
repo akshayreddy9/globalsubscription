@@ -10,7 +10,7 @@ import { SearchForm } from "@/components/site-chrome";
 import { FaqList, Icon, JsonLd, ProductArt, SectionHeading, type IconName } from "@/components/ui";
 import { CURRENCIES } from "@/config/currencies";
 import { bestSaving, cheapestPlan, filterAndSort, isInStock, listCategories, listProducts, type Product } from "@/lib/catalog";
-import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
+import { channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib/contact";
 import { getContent, getRatingsBySlug, getRecentOrderCounts, getSettings, listApprovedReviews, summarise } from "@/lib/data";
 import { faqLd, organizationLd, paths, websiteLd } from "@/lib/seo";
 
@@ -377,7 +377,7 @@ export default async function HomePage() {
             <div className="flex flex-wrap gap-3 lg:justify-end">
               {enabledChannels(settings).map((c) => (
                 <a key={c} href={channelHref(settings, c)} className="btn h-12 bg-lime-ink px-6 text-lime hover:bg-black" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
-                  <Icon name={c === "email" ? "mail" : "chat"} className="size-4" />
+                  <Icon name={channelIcons[c]} className="size-4" />
                   {channelLabels[c]}
                 </a>
               ))}

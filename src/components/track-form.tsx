@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
+import { channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib/contact";
 import { useLastOrder } from "@/lib/client/store";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo, type OrderStatus } from "@/lib/orders/pricing";
@@ -220,6 +220,7 @@ function CryptoStatus({ order, crypto, email, justPaid }: { order: TrackedOrder;
             <div className="mt-3 flex flex-wrap gap-2">
               {enabledChannels(settings).map((c) => (
                 <a key={c} href={channelHref(settings, c, message, `Crypto payment for order ${order.id}`)} className="btn btn-ghost" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+                  <Icon name={channelIcons[c]} className="size-4 text-lime" />
                   {channelLabels[c]} us
                 </a>
               ))}

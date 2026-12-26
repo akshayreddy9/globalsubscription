@@ -20,7 +20,7 @@ export default async function CartPage() {
         title="Your cart"
         intro={
           crypto
-            ? "Review your plans, then pay with crypto here, or send us your order to pay another way."
+            ? "Review your plans, fill in your details and pay. We start as soon as your payment is confirmed."
             : "Review your plans, then send your order to our team. We confirm it and reply with a secure payment link."
         }
       />

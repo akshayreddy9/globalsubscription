@@ -17,6 +17,8 @@ export const site = {
     whatsapp: "",
     /** Telegram username without "@". Empty hides Telegram. */
     telegram: "",
+    /** Instagram username without "@". Empty hides Instagram. */
+    instagram: "",
   },
 
   /** Hours the delivery team works. Shown to visitors converted into their own time zone. */

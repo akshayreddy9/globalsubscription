@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { channelHref, channelLabels, enabledChannels, type Channel } from "@/lib/contact";
+import { channelHref, channelIcons, channelStyles, channelLabels, enabledChannels, type Channel } from "@/lib/contact";
 import { currentShift } from "@/lib/hours";
 import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
@@ -63,9 +63,9 @@ export function ChatFab() {
                 key={c}
                 href={channelHref(settings, c, hello)}
                 {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
-                className={`btn h-11 w-full justify-start ${c === "whatsapp" ? "bg-[#25d366] text-[#052e14]" : c === "telegram" ? "bg-[#2aabee] text-[#03203a]" : "btn-ghost"}`}
+                className={`btn h-11 w-full justify-start ${channelStyles[c]}`}
               >
-                <Icon name={c === "email" ? "mail" : "chat"} className="size-4" />
+                <Icon name={channelIcons[c]} className="size-4" />
                 {channelLabels[c]}
               </a>
             ))}
