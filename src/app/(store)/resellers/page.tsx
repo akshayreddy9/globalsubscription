@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon, PageHeader } from "@/components/ui";
-import { channelHandle, channelHref, channelLabels, enabledChannels } from "@/lib/contact";
+import { channelHandle, channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib/contact";
 import { getSettings } from "@/lib/data";
 import { absoluteUrl, paths } from "@/lib/seo";
 
@@ -131,7 +131,7 @@ export default async function ResellersPage() {
                       className="flex items-center gap-3 rounded-xl border border-edge px-4 py-3 hover:border-lime"
                       {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
                     >
-                      <Icon name={c === "email" ? "mail" : "chat"} className="size-5 text-lime" />
+                      <Icon name={channelIcons[c]} className="size-5 text-lime" />
                       <span className="text-sm">
                         <span className="block font-semibold">{channelLabels[c]}</span>
                         <span className="text-fg-3">{channelHandle(s, c)}</span>

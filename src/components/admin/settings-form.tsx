@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { saveSettingsAction } from "@/lib/admin/actions";
 import type { SiteSettings } from "@/lib/settings/schema";
+import { usernameFrom } from "@/lib/contact";
 import { Area, Card, ErrorNote, Field, NumberInput, Repeater, SaveBar, Text, Toggle, useEditor } from "./kit";
 
 const SECTIONS = [
@@ -66,11 +67,12 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
         </div>
 
         <div id="contact" className="scroll-mt-24">
-          <Card title="Contact channels" description="Leave WhatsApp or Telegram empty to hide that button everywhere.">
+          <Card title="Contact channels" description="These become the support buttons across the store. Leave WhatsApp, Telegram or Instagram empty to hide that button everywhere.">
             <Text label="Support email" type="email" value={s.contact.email} error={e("contact.email")} onChange={(v) => set("contact", { ...s.contact, email: v })} />
             <div className="grid gap-5 sm:grid-cols-2">
               <Text label="WhatsApp number" mono value={s.contact.whatsapp} error={e("contact.whatsapp")} onChange={(v) => set("contact", { ...s.contact, whatsapp: v.replace(/\D/g, "") })} placeholder="919876543210" hint="Country code + number, digits only." />
-              <Text label="Telegram username" mono value={s.contact.telegram} error={e("contact.telegram")} onChange={(v) => set("contact", { ...s.contact, telegram: v.replace(/^@/, "") })} placeholder="yourstore" hint="Without the @." />
+              <Text label="Telegram username" mono value={s.contact.telegram} error={e("contact.telegram")} onChange={(v) => set("contact", { ...s.contact, telegram: usernameFrom(v) })} placeholder="yourstore" hint="Without the @." />
+              <Text label="Instagram username" mono value={s.contact.instagram} error={e("contact.instagram")} onChange={(v) => set("contact", { ...s.contact, instagram: usernameFrom(v) })} placeholder="yourstore" hint="Without the @. Pasting your profile link works too." />
             </div>
           </Card>
         </div>

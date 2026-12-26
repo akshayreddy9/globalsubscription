@@ -6,7 +6,7 @@ import { Icon, PageHeader } from "@/components/ui";
 import { signInAvailable } from "@/lib/account/email";
 import { DEMO_EMAIL, demoEnabled } from "@/lib/account/logic";
 import { currentCustomer } from "@/lib/account/session";
-import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
+import { channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib/contact";
 import { getSettings } from "@/lib/data";
 import { ordersForAccount } from "@/lib/db/customers";
 import { readLedger, recentApiOrders, walletForCustomer } from "@/lib/db/resellers";
@@ -58,7 +58,7 @@ async function AccountArea() {
     wallet ? recentApiOrders(wallet.id, 10) : Promise.resolve([]),
   ]);
   const message = `Hi, I'd like to add balance to my ${settings.name} account (${customer.email}). Amount: $`;
-  const links = enabledChannels(settings).map((c) => ({ label: channelLabels[c], href: channelHref(settings, c, message, `Add balance — ${customer.email}`), external: c !== "email" }));
+  const links = enabledChannels(settings).map((c) => ({ label: channelLabels[c], icon: channelIcons[c], href: channelHref(settings, c, message, `Add balance — ${customer.email}`), external: c !== "email" }));
 
   return (
     <div className="grid gap-6">

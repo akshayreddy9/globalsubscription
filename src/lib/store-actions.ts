@@ -51,7 +51,7 @@ async function pricedProducts() {
 
 const orderSchema = z.object({
   lines: linesSchema,
-  channel: z.enum(["whatsapp", "telegram", "email"]),
+  channel: z.enum(["whatsapp", "telegram", "instagram", "email"]),
   coupon: z.string().max(40).optional(),
   /** Signed-in customers can pay from their account balance; the order is then saved as paid. */
   payWithBalance: z.boolean().optional(),
@@ -116,7 +116,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
     const account = await currentCustomer();
     if (!account) return { ok: false, error: "Please sign in again to pay from your balance." };
     const wallet = await walletForCustomer(account.id);
-    if (!wallet || wallet.balanceCents < priced.totalCents) return { ok: false, error: "Your balance doesn't cover this order. Add balance or send the order without it." };
+    if (!wallet || wallet.balanceCents < priced.totalCents) return { ok: false, error: "Your balance doesn't cover this order. Add balance or pay another way." };
     if (!wallet.active) return { ok: false, error: "Your balance is paused. Please message us." };
     for (let attempt = 0; attempt < 5; attempt++) {
       const id = makeOrderId(settings.orderPrefix);
@@ -141,14 +141,14 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
         confirmByEmail(settings.name, id, customer.email, priced.lines, priced.totalCents, "balance");
         return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon, paidFromBalance: true, balanceCents: paid.balanceCents };
       }
-      if (paid.reason === "funds") return { ok: false, error: "Your balance doesn't cover this order. Add balance or send the order without it." };
+      if (paid.reason === "funds") return { ok: false, error: "Your balance doesn't cover this order. Add balance or pay another way." };
       if (paid.reason === "coupon_used_up") return { ok: false, error: "That code has just been fully used. Remove it to continue." };
     }
     return { ok: false, error: "We couldn't save your order. Please try again." };
   }
 
   const crypto = Boolean(parsed.data.payWithCrypto);
-  if (crypto && !cryptoEnabled()) return { ok: false, error: "Crypto payments aren't available right now. Please send the order request instead." };
+  if (crypto && !cryptoEnabled()) return { ok: false, error: "Crypto payments aren't available right now. Please refresh the page or message us." };
 
   for (let attempt = 0; attempt < 5; attempt++) {
     const id = makeOrderId(settings.orderPrefix);

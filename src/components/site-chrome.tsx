@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listCategories } from "@/lib/catalog";
-import { channelHref, channelLabels, enabledChannels } from "@/lib/contact";
+import { channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib/contact";
 import { getSettings, listPolicies } from "@/lib/data";
 import { paths } from "@/lib/seo";
 import { CartButton } from "./cart";
@@ -109,6 +109,7 @@ export async function SiteFooter() {
           <div className="mt-5 flex flex-wrap gap-2">
             {channels.map((c) => (
               <a key={c} href={channelHref(settings, c)} className="chip hover:border-lime hover:text-fg" {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+                <Icon name={channelIcons[c]} className="size-3.5 text-lime" />
                 {channelLabels[c]}
               </a>
             ))}

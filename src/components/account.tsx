@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createApiKeyAction, cryptoTopUpAction, demoSignInAction, openBalanceAction, requestCodeAction, signOutAction, verifyCodeAction } from "@/lib/account/actions";
-import { Icon } from "./ui";
+import { Icon, type IconName } from "./ui";
 
 /* Customer account: passwordless sign-in, sign-out, API key and "add balance". */
 
@@ -170,7 +170,7 @@ export function SignOutButton() {
   );
 }
 
-export function AddBalance({ hasBalance, links, crypto = false }: { hasBalance: boolean; links: { label: string; href: string; external: boolean }[]; crypto?: boolean }) {
+export function AddBalance({ hasBalance, links, crypto = false }: { hasBalance: boolean; links: { label: string; icon: IconName; href: string; external: boolean }[]; crypto?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -257,7 +257,7 @@ export function AddBalance({ hasBalance, links, crypto = false }: { hasBalance: 
       <div className="flex flex-wrap gap-2">
         {links.map((l) => (
           <a key={l.label} href={l.href} className="btn btn-ghost" {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-            <Icon name={l.label === "Email" ? "mail" : "chat"} className="size-4 text-lime" /> {l.label}
+            <Icon name={l.icon} className="size-4 text-lime" /> {l.label}
           </a>
         ))}
       </div>

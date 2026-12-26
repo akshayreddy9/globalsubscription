@@ -15,7 +15,7 @@ import { ChannelButtons, Field } from "./channels";
 import { RestockForm } from "./request-form";
 import { AvailabilityBadge, CurrencyNote, DealPrice, Price } from "./prefs";
 import { useSettings } from "./settings-provider";
-import { BulkNote, GuaranteeBadges, Icon, ProductArt } from "./ui";
+import { BulkNote, ContactNote, GuaranteeBadges, Icon, ProductArt } from "./ui";
 
 export function CartButton() {
   const count = useCart().reduce((n, l) => n + l.qty, 0);
@@ -474,13 +474,18 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
           ) : (
             <>
               <BalanceOption account={account} totalCents={total} paying={paying} onPay={payFromBalance} />
-              {crypto && <CryptoOption totalCents={total} busy={cryptoBusy} onPay={payWithCrypto} />}
-              <div className="grid gap-2">
-                <p className="text-sm text-fg-2">
-                  {crypto ? "Prefer another way to pay? Send us your order and our team replies with a secure payment link." : "Send us your order. Our team confirms it and replies with a secure payment link."}
-                </p>
-                <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
-              </div>
+              {crypto ? (
+                <>
+                  <CryptoOption totalCents={total} busy={cryptoBusy} onPay={payWithCrypto} />
+                  <ContactNote icon="chat" title="Can't pay with crypto?" text="Contact support to ask about other ways to pay." />
+                </>
+              ) : (
+                // Only while crypto is switched off, so the store can still take orders.
+                <div className="grid gap-2">
+                  <p className="text-sm text-fg-2">Send us your order. Our team confirms it and replies with a secure payment link.</p>
+                  <ChannelButtons formRef={formRef} build={build} subject={`New order — ${settings.name}`} />
+                </div>
+              )}
             </>
           )}
           {orderError && (
@@ -618,7 +623,7 @@ function BalanceOption({ account, totalCents, paying, onPay }: { account: Accoun
           <button type="button" disabled={paying} onClick={onPay} className="btn btn-primary w-full">
             {paying ? "Paying…" : `Pay ${formatUsd(totalCents)} from balance`}
           </button>
-          <p className="text-xs text-fg-3">Paid instantly — no payment link needed. Or send the order request below.</p>
+          <p className="text-xs text-fg-3">Paid instantly, or pay another way below.</p>
         </>
       ) : (
         <p className="text-xs text-fg-3">
@@ -626,7 +631,7 @@ function BalanceOption({ account, totalCents, paying, onPay }: { account: Accoun
           <Link href="/account" className="font-semibold text-lime hover:underline">
             Add balance
           </Link>{" "}
-          or send the order request below.
+          or pay another way below.
         </p>
       )}
     </div>
