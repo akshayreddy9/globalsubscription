@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { PlanPicker } from "@/components/cart";
 import { AvailabilityList, Price } from "@/components/prefs";
 import { ProductGrid } from "@/components/product-card";
-import { Breadcrumbs, FaqList, GuaranteeBadges, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
+import { Breadcrumbs, BulkNote, FaqList, GuaranteeBadges, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
 import { SETUP_FAQS } from "@/lib/catalog/account-setup";
 import { deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts, perMonthCents, savingPercent, type Product } from "@/lib/catalog";
 import { RatingSummary, ReviewList } from "@/components/reviews";
@@ -109,7 +109,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
               <PlanPicker product={product} />
             </div>
             <GuaranteeBadges className="mt-6" />
-
+            <BulkNote className="mt-2.5" />
           </div>
           <p className="mt-4 flex items-start gap-2 px-1 text-xs leading-relaxed text-fg-3">
             <Icon name="shield" className="size-4 shrink-0" />

@@ -93,6 +93,22 @@ export function GuaranteeBadges({ className = "" }: { className?: string }) {
   );
 }
 
+/** Points buyers of several subscriptions to the team; bulk discounts are agreed by message. */
+export function BulkNote({ className = "" }: { className?: string }) {
+  return (
+    <Link href="/contact" className={`group flex items-center gap-3 rounded-2xl border border-edge bg-panel-2/40 p-3.5 transition hover:border-lime ${className}`}>
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-lime/15 text-lime">
+        <Icon name="cart" className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block text-sm font-extrabold">Buying in bulk?</span>
+        <span className="block text-xs text-fg-2">Bulk orders can get a discount. Contact us before you order.</span>
+      </span>
+      <Icon name="arrow" className="size-4 shrink-0 text-fg-3 transition group-hover:text-lime" />
+    </Link>
+  );
+}
+
 /** The brand's logo (Simple Icons glyph) in the current text colour, or a monogram when there is none. */
 export function BrandMark({ brand, className = "size-6" }: { brand: string; className?: string }) {
   const glyph = brandGlyph(brand);
