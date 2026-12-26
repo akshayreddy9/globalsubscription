@@ -103,17 +103,17 @@ export function PlanPicker({ product }: { product: Product }) {
         <CurrencyNote cents={plan.priceCents} />
       </div>
 
-      <div className="mt-5">
-        <AvailabilityBadge availability={product.availability} compact />
+      <div className="mt-5 empty:hidden">
+        <AvailabilityBadge availability={product.availability} />
       </div>
 
       {plan.inStock ? (
         <div ref={actionsRef} className="mt-5 grid grid-cols-2 gap-2.5">
-          <button type="button" disabled={blocked} onClick={add} className="btn btn-ghost h-12">
+          <button type="button" disabled={blocked} onClick={add} className="btn btn-ghost h-12 px-3 whitespace-nowrap">
             <Icon name={added ? "check" : "cart"} className="size-4" />
             {added ? "Added" : "Add to cart"}
           </button>
-          <button type="button" disabled={blocked} onClick={buyNow} className="btn btn-primary h-12">
+          <button type="button" disabled={blocked} onClick={buyNow} className="btn btn-primary h-12 px-3 whitespace-nowrap">
             Buy now
             <Icon name="arrow" className="size-4" />
           </button>
@@ -449,7 +449,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
                   </span>
                 )}
                 <div className="flex items-center gap-4">
-                  <AvailabilityBadge availability={l.full.availability} compact />
+                  <AvailabilityBadge availability={l.full.availability} />
                   <button type="button" className="text-sm text-fg-3 hover:text-bad" onClick={() => setLineQty(l.product.slug, l.plan.id, 0)}>
                     Remove
                   </button>

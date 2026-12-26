@@ -201,19 +201,17 @@ export function CurrencyPicker() {
 
 /* ---------- Availability ---------- */
 
-/** Where a service works, without asking for the visitor's country. */
-export function AvailabilityBadge({ availability, compact = false }: { availability: Availability; compact?: boolean }) {
-  const text =
-    availability.kind === "worldwide"
-      ? "Works worldwide"
-      : availability.kind === "except"
-        ? `Works almost everywhere (not in ${availability.countries.length} ${availability.countries.length === 1 ? "country" : "countries"})`
-        : `Works in ${availability.countries.length} ${availability.countries.length === 1 ? "country" : "countries"}`;
+/**
+ * Where a service works, without asking for the visitor's country. Services that work everywhere
+ * but a few countries show nothing here; the product page's "Where it works" section names them.
+ */
+export function AvailabilityBadge({ availability }: { availability: Availability }) {
+  if (availability.kind === "except") return null;
+  const text = availability.kind === "worldwide" ? "Works worldwide" : `Works in ${availability.countries.length} ${availability.countries.length === 1 ? "country" : "countries"}`;
   return (
     <p className="flex items-center gap-2 text-sm text-fg-2">
       <Icon name="globe" className="size-4 text-fg-3" />
       {text}
-      {!compact && availability.kind !== "worldwide" && <span className="text-fg-3">— see the list below</span>}
     </p>
   );
 }
