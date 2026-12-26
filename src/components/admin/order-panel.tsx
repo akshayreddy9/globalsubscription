@@ -86,7 +86,7 @@ export function OrderPanel({ order, reviewUrl, storeName, isApi = false, balance
 
   return (
     <div className="grid content-start gap-5">
-      <Card title="Status" description="Customers see this on the tracking page.">
+      <Card title="Status" description={isApi ? "The reseller sees this through the API." : "Customers see this on the tracking page. They get an email when it's paid, delivered, cancelled or refunded."}>
         <div className="grid grid-cols-2 gap-2">
           {ORDER_STATUSES.map((s) => (
             <button key={s} type="button" disabled={pending} data-on={order.status === s} onClick={() => setStatus(s)} className={`rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-left text-[13px] font-semibold text-fg-2 transition hover:border-white/25 disabled:opacity-60 data-[on=true]:border-transparent ${tones[statusInfo[s].tone]}`}>

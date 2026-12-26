@@ -7,6 +7,7 @@ import { sendOrderConfirmation } from "@/lib/account/email";
 import { cryptoPaymentForOrder } from "@/lib/db/crypto";
 import { CRYPTO_REVIEW, cryptoEnabled } from "@/lib/payments/crypto";
 import { openCryptoInvoice } from "@/lib/payments/checkout";
+import { alertOrder, emailTeam } from "@/lib/order-emails";
 import { absoluteUrl } from "@/lib/seo";
 import { readProducts, readSettings } from "@/lib/db/repo";
 import { allow, insertOrder, insertRequest, readOrder, readOrderByReviewToken, upsertReview } from "@/lib/db/ops";
@@ -133,6 +134,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
         await keepSignIn(id);
         updateTag(TAGS.orders);
         confirmByEmail(settings.name, id, customer.email, priced.lines, priced.totalCents, "balance");
+        after(() => alertOrder("deliver", id));
         return { ok: true, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon, paidFromBalance: true, balanceCents: paid.balanceCents };
       }
       if (paid.reason === "funds") return { ok: false, error: "Your balance doesn't cover this order. Add balance or pay another way." };
@@ -165,6 +167,8 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
       await keepSignIn(id);
       updateTag(TAGS.orders);
       confirmByEmail(settings.name, id, customer.email, priced.lines, priced.totalCents, crypto ? "crypto" : "request");
+      // Crypto orders are announced once they are paid (see the payment notifications).
+      if (!crypto) after(() => alertOrder("request", id));
       const base = { ok: true as const, orderId: id, lines: priced.lines, subtotalCents: priced.subtotalCents, discountCents: priced.discountCents, totalCents: priced.totalCents, coupon: priced.coupon };
       if (crypto) {
         // The order is saved either way; if the payment page can't open, the customer can pay from the tracking page.
@@ -295,6 +299,7 @@ export async function submitReviewAction(token: string, input: unknown): Promise
     await upsertReview({ productSlug: r.productSlug, orderId: order.id, name: parsed.data.name, country: parsed.data.country || null, rating: r.rating, body: r.body });
   }
   updateTag(TAGS.reviews);
+  after(() => emailTeam({ subject: `New review for order ${order.id}`, text: ["A customer left a review. It shows on the store once you approve it."], button: { label: "Open reviews", url: absoluteUrl("/admin/reviews") } }, `review:${order.id}`));
   return { ok: true };
 }
 
@@ -322,5 +327,15 @@ export async function requestAction(_prev: RequestResult, form: FormData): Promi
   const parsed = requestSchema.safeParse({ kind: get("kind"), product: get("product"), productSlug: get("productSlug"), contact: get("contact"), country: get("country"), note: get("note") });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form." };
   await insertRequest({ kind: parsed.data.kind, product: parsed.data.product, productSlug: parsed.data.productSlug ?? null, contact: parsed.data.contact, country: parsed.data.country ?? null, note: parsed.data.note ?? null });
+  const { kind, product, contact, country, note } = parsed.data;
+  after(() =>
+    emailTeam({
+      subject: kind === "restock" ? `Back-in-stock alert: ${product}` : `New request: ${product}`,
+      text: [kind === "restock" ? "A customer wants to know when this is back in stock." : "A customer is asking for a service."],
+      items: [`Product: ${product}`, `Contact: ${contact}`, ...(country ? [`Country: ${country}`] : []), ...(note ? [`Note: ${note}`] : [])],
+      button: { label: "Open requests", url: absoluteUrl("/admin/requests") },
+      replyTo: z.email().safeParse(contact).success ? contact : undefined,
+    }),
+  );
   return { ok: true };
 }

@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 /*
- * Sends sign-in codes over SMTP. Works with Gmail (an app password), Resend, Brevo, Zoho and
+ * Sends the store's emails over SMTP. Works with Gmail (an app password), Resend, Brevo, Zoho and
  * most email services. Without SMTP settings, development prints the code to the server log
  * and production says sign-in isn't available yet — ordering is never affected.
  */
@@ -17,10 +17,43 @@ export function signInAvailable(): boolean {
 
 function transport() {
   const port = Number(process.env.SMTP_PORT || 465);
-  return nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+  return nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
 }
 
 const fromAddress = (storeName: string) => process.env.EMAIL_FROM || `${storeName} <${process.env.SMTP_USER}>`;
+
+export type StoreMail = {
+  storeName: string;
+  to: string;
+  subject: string;
+  text: string[];
+  items?: string[];
+  button?: { label: string; url: string };
+  link?: { label: string; url: string };
+  replyTo?: string;
+};
+
+/** The plain-text and HTML versions of an email. Everything that came from a person is escaped. */
+export function renderMail(m: Pick<StoreMail, "text" | "items" | "button" | "link">): { text: string; html: string } {
+  const links = [m.button, m.link].filter((l) => l !== undefined);
+  const items = m.items ?? [];
+  return {
+    text: [...m.text, ...(items.length ? [items.map((i) => `- ${i}`).join("\n")] : []), ...links.map((l) => `${l.label}: ${l.url}`)].join("\n\n"),
+    html: `<div style="font-family:system-ui,sans-serif;font-size:15px;color:#111;line-height:1.5">${m.text.map((t) => `<p>${escapeHtml(t)}</p>`).join("")}${items.length ? `<ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>` : ""}${m.button ? `<p><a href="${escapeHtml(m.button.url)}" style="display:inline-block;background:#0b3d2e;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">${escapeHtml(m.button.label)}</a></p>` : ""}${m.link ? `<p><a href="${escapeHtml(m.link.url)}">${escapeHtml(m.link.label)}</a></p>` : ""}</div>`,
+  };
+}
+
+/** Sends one email. "skipped" until SMTP is set up; never throws. */
+export async function sendStoreMail(m: StoreMail): Promise<"sent" | "failed" | "skipped"> {
+  if (!emailConfigured()) return "skipped";
+  try {
+    await transport().sendMail({ from: fromAddress(m.storeName), to: m.to, replyTo: m.replyTo, subject: `${m.subject} — ${m.storeName}`, ...renderMail(m) });
+    return "sent";
+  } catch (err) {
+    console.error("[email] Could not send:", err instanceof Error ? err.message : err);
+    return "failed";
+  }
+}
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
