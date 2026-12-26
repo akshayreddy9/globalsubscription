@@ -46,30 +46,33 @@ export function ChatFab() {
   const channels = enabledChannels(settings);
   const page = usePathname();
   const hello = `Hi ${settings.name}! I have a question${page && page !== "/" ? ` about ${page}` : ""}.`;
-  const reply = isOpen === false ? "We're offline now — we reply when the team is back." : `Usually replies within ${settings.replyMinutes} minutes.`;
+  const reply = isOpen === false ? "Offline now. We reply when the team is back." : `Usually replies in ${settings.replyMinutes} min`;
 
   return (
     <div ref={rootRef} className="fixed right-4 bottom-4 z-40 transition-[bottom] duration-200 sm:right-5 sm:bottom-5 [body[data-buybar]_&]:bottom-24">
       {open && (
-        <div id="chat-menu" role="dialog" aria-label="Chat with us" className="card mb-3 w-[min(18rem,calc(100vw-2rem))] animate-[rise_.15s_ease-out] border-edge-2 bg-panel-2 p-4 shadow-2xl shadow-black/60">
-          <p className="font-semibold">Chat with a real person</p>
-          <p className="mt-1 flex items-center gap-2 text-xs text-fg-2">
-            <span className={`inline-block size-2 rounded-full ${isOpen === false ? "bg-fg-3" : "bg-good"}`} />
+        <div id="chat-menu" role="dialog" aria-label="Chat with us" className="card mb-3 ml-auto w-fit max-w-[calc(100vw-2rem)] animate-[rise_.15s_ease-out] border-edge-2 bg-panel-2 p-3 shadow-2xl shadow-black/60">
+          <p className="flex max-w-56 items-start gap-1.5 text-xs text-fg-2">
+            <span className={`mt-1 inline-block size-2 shrink-0 rounded-full ${isOpen === false ? "bg-fg-3" : "bg-good"}`} />
             {reply}
           </p>
-          <div className="mt-4 flex flex-col gap-2">
+          {/* Four to a row, so another platform adds an icon rather than another full-width button. */}
+          <ul className="mt-2.5 flex max-w-60 flex-wrap gap-y-2">
             {channels.map((c: Channel) => (
-              <a
-                key={c}
-                href={channelHref(settings, c, hello)}
-                {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
-                className={`btn h-11 w-full justify-start ${channelStyles[c]}`}
-              >
-                <Icon name={channelIcons[c]} className="size-4" />
-                {channelLabels[c]}
-              </a>
+              <li key={c} className="w-15">
+                <a
+                  href={channelHref(settings, c, hello)}
+                  {...(c === "email" ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                  className="group flex flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-semibold text-fg-2 hover:text-fg"
+                >
+                  <span className={`grid size-11 place-items-center rounded-full transition group-hover:scale-105 ${channelStyles[c]}`}>
+                    <Icon name={channelIcons[c]} className="size-5" />
+                  </span>
+                  {channelLabels[c]}
+                </a>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
       <div className="flex justify-end">
