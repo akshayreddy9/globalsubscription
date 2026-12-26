@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { categorySchema, productSchema } from "@/lib/catalog/schema";
 import { products } from "@/lib/catalog/seed";
-import { run } from "@/lib/db/client";
+import { all, run } from "@/lib/db/client";
 import { purgeOldLogins, purgeOldSignIns, readSealedLogin, readSealedSignIn, saveSealedSignIn } from "@/lib/db/credentials";
 import { countTopUps, createCryptoPayment, readTopUps, recordCryptoStatus, settleCryptoPayment } from "@/lib/db/crypto";
 import { countOrders, insertOrder, orderStats, readOrder, readOrders, totalsByDay, updateOrder, type StoreRequest } from "@/lib/db/ops";
@@ -202,7 +202,9 @@ it("the clean-up address only answers the scheduler", async () => {
   await saveSealedSignIn("K-job", "sealed");
   await run("UPDATE order_credentials SET created_at = ? WHERE order_id = 'K-job'", [ago(8)]);
   expect((await call({})).status).toBe(400);
-  expect(await readSealedSignIn("K-job")).toBeDefined();
+  // Read directly: an overdue sign-in is already hidden from the admin before it's deleted.
+  const stored = async () => (await all("SELECT order_id FROM order_credentials WHERE order_id = 'K-job'")).length;
+  expect(await stored()).toBe(1);
   expect((await call({ "ce-type": "com.vercel.schedule.v1beta" })).status).toBe(200);
-  expect(await readSealedSignIn("K-job")).toBeUndefined();
+  expect(await stored()).toBe(0);
 });

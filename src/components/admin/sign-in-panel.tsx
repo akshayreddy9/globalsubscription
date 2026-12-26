@@ -10,7 +10,7 @@ import type { SignInDetails } from "@/lib/credentials";
  * are decrypted on the server for that click only and never kept in the page's HTML.
  */
 export function SignInPanel({ orderId, savedAt, viewedAt, timeZone }: { orderId: string; savedAt: string; viewedAt: string | null; timeZone: string }) {
-  const [details, setDetails] = useState<SignInDetails | null>(null);
+  const [details, setDetails] = useState<SignInDetails[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -31,13 +31,15 @@ export function SignInPanel({ orderId, savedAt, viewedAt, timeZone }: { orderId:
         Saved {when(savedAt)}
         {viewedAt ? ` · last viewed ${when(viewedAt)}` : " · not viewed yet"}. Deleted automatically when the order is delivered, cancelled or refunded, or after 7 days.
       </p>
-      {details ? (
-        <dl className="mt-4 grid gap-3 text-sm">
+      {details?.map((d, i) => (
+        <div key={i} className="mt-4">
+          {d.service && <h3 className="mb-2 font-sans text-sm font-bold tracking-normal">{d.service}</h3>}
+          <dl className="grid gap-3 text-sm">
           {(
             [
-              ["Email / phone", details.login],
-              ["Password", details.password],
-              ["Backup code", details.backupCode ?? ""],
+              ["Email / phone", d.login],
+              ["Password", d.password],
+              ["Backup code", d.backupCode ?? ""],
             ] as const
           ).map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2">
@@ -46,14 +48,15 @@ export function SignInPanel({ orderId, savedAt, viewedAt, timeZone }: { orderId:
                 <dd className="mt-0.5 font-mono font-semibold break-all">{v || "—"}</dd>
               </div>
               {v && (
-                <button type="button" onClick={() => copy(k, v)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-fg-2 hover:text-lime">
-                  {copied === k ? "Copied" : "Copy"}
+                <button type="button" onClick={() => copy(`${i}${k}`, v)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-fg-2 hover:text-lime">
+                  {copied === `${i}${k}` ? "Copied" : "Copy"}
                 </button>
               )}
             </div>
           ))}
-        </dl>
-      ) : null}
+          </dl>
+        </div>
+      ))}
       {error && <p className="mt-3 text-sm text-bad">{error}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         {details ? (

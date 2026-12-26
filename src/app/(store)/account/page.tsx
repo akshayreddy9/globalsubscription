@@ -61,10 +61,10 @@ async function AccountArea() {
   const links = enabledChannels(settings).map((c) => ({ label: channelLabels[c], icon: channelIcons[c], href: channelHref(settings, c, message, `Add balance — ${customer.email}`), external: c !== "email" }));
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="card flex flex-wrap items-center justify-between gap-3 p-5">
-        <p className="text-sm text-fg-2">
-          Signed in as <strong className="text-fg">{customer.email}</strong>
+        <p className="min-w-0 text-sm break-words text-fg-2">
+          Signed in as <strong className="break-all text-fg">{customer.email}</strong>
         </p>
         <SignOutButton />
       </div>
@@ -74,9 +74,9 @@ async function AccountArea() {
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card grid content-start gap-4 p-6">
-          <div className="flex items-start justify-between gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+        <section className="card grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 p-5 sm:p-6">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
             <div>
               <h2 className="text-lg font-extrabold">Balance</h2>
               <p className="mt-1 text-sm text-fg-2">Pay for website orders instantly at checkout, and for orders through the reseller API. The order total is taken from your balance automatically.</p>
@@ -104,7 +104,7 @@ async function AccountArea() {
           )}
         </section>
 
-        <section className="card grid content-start gap-4 p-6">
+        <section className="card grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 p-5 sm:p-6">
           <div>
             <h2 className="text-lg font-extrabold">Reseller API</h2>
             <p className="mt-1 text-sm text-fg-2">

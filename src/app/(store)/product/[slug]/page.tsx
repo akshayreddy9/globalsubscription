@@ -86,8 +86,9 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           </ul>
         </div>
 
-        {/* On phones the plan picker comes first, so price and plans are visible without scrolling. */}
-        <aside aria-label="Choose a plan" className="max-lg:order-first lg:sticky lg:top-32 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-h-[calc(100dvh-9rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:rounded-[var(--radius-card)] lg:[scrollbar-width:thin]">
+        {/* On phones the plan picker comes first, so price and plans are visible without scrolling.
+            It only sticks on screens tall enough to show all of it; the buy bar covers the rest. */}
+        <aside aria-label="Choose a plan" className="max-lg:order-first lg:top-32 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start lg:[@media(min-height:68rem)]:sticky">
           <div className="card p-6 sm:p-7">
             <div className="mb-5 lg:hidden">
               <ProductArt product={product} size="banner" label={category.name} />

@@ -64,18 +64,22 @@ const orderSchema = z.object({
     country: z.string().trim().max(60).optional(),
     note: z.string().trim().max(500).optional(),
     /** Which account to set the plan up on. Only an email is collected here — never a password. */
-    account: z.string().trim().max(160).optional(),
+    account: z.string().trim().max(2000).optional(),
   }),
   /**
-   * Sign-in details for "set up on my own account": sealed before storage, never put in messages,
+   * Sign-in details for "set up on my own account", one per service (or one for all): sealed before storage, never put in messages,
    * emails or notes (see lib/credentials.ts). Only accepted when encryption is configured.
    */
   signIn: z
-    .object({
-      login: z.string().trim().min(3, "Enter the email or phone you sign in with").max(120),
-      password: z.string().min(1, "Enter the account password").max(200),
-      backupCode: z.string().trim().max(120).optional(),
-    })
+    .array(
+      z.object({
+        service: z.string().trim().max(140).optional(),
+        login: z.string().trim().min(3, "Enter the email or phone you sign in with").max(120),
+        password: z.string().min(1, "Enter the account password").max(200),
+        backupCode: z.string().trim().max(120).optional(),
+      }),
+    )
+    .max(20)
     .optional(),
 });
 
@@ -90,9 +94,9 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
 
   const { lines, channel, customer, signIn } = parsed.data;
   const ownAccount = customer.account?.startsWith("Own account");
-  if (credentialsEnabled() && ownAccount && !signIn) return { ok: false, error: "Enter your account password so our team can sign in, or choose a new ready account." };
+  if (credentialsEnabled() && ownAccount && !signIn?.length) return { ok: false, error: "Enter your account password so our team can sign in, or choose a new ready account." };
   // Seal before anything is saved, so the plain password never sits in a variable longer than needed.
-  const sealedSignIn = credentialsEnabled() && ownAccount && signIn ? seal({ login: signIn.login, password: signIn.password, backupCode: signIn.backupCode || undefined }) : null;
+  const sealedSignIn = credentialsEnabled() && ownAccount && signIn ? seal(signIn) : null;
   const keepSignIn = async (orderId: string) => {
     if (!sealedSignIn) return;
     try {
@@ -300,6 +304,38 @@ export async function submitReviewAction(token: string, input: unknown): Promise
   }
   updateTag(TAGS.reviews);
   after(() => emailTeam({ subject: `New review for order ${order.id}`, text: ["A customer left a review. It shows on the store once you approve it."], button: { label: "Open reviews", url: absoluteUrl("/admin/reviews") } }, `review:${order.id}`));
+  return { ok: true };
+}
+
+/* ---------- Contact form ---------- */
+
+const messageSchema = z.object({
+  name: z.string().trim().min(1, "Enter your name").max(80),
+  email: z.email({ message: "Enter a valid email" }).max(120),
+  order: z.string().trim().max(40).optional(),
+  message: z.string().trim().min(5, "Write your message").max(2000),
+});
+
+/** Saves a message from the contact form for the admin's Requests page and tells the team. */
+export async function contactAction(_prev: RequestResult, form: FormData): Promise<RequestResult> {
+  // Honeypot: real visitors never fill the hidden "website" field.
+  if (String(form.get("website") ?? "")) return { ok: true };
+  const parsed = messageSchema.safeParse(Object.fromEntries(["name", "email", "order", "message"].map((k) => [k, String(form.get(k) ?? "")])));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form." };
+  if (!(await allow(`contact:${await clientIp()}`, 10, HOUR))) return { ok: false, error: "Too many messages. Please wait a little or chat with us." };
+  const { name, email, order, message } = parsed.data;
+  const title = order ? `${name} · order ${order}` : name;
+  await insertRequest({ kind: "message", product: title, productSlug: null, contact: email, country: null, note: message });
+  after(() =>
+    emailTeam({
+      subject: `New message from ${name}`,
+      // The message itself stays in the admin: customers sometimes write private details there.
+      text: ["Someone wrote to you through the contact form. Read the message in the admin, and reply to this email to answer them."],
+      items: [`From: ${name}, ${email}`, ...(order ? [`Order: ${order}`] : [])],
+      button: { label: "Read the message", url: absoluteUrl("/admin/requests") },
+      replyTo: email,
+    }),
+  );
   return { ok: true };
 }
 

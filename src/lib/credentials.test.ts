@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { credentialsEnabled, seal, unseal } from "./credentials";
+import { credentialsEnabled, seal, sealText, unseal } from "./credentials";
 import { buildOrderMessage } from "./order-message";
 
 const original = process.env.CREDENTIALS_KEY;
@@ -18,7 +18,7 @@ describe("customer sign-in sealing", () => {
 
   it("round-trips and never stores the password in plain text", () => {
     process.env.CREDENTIALS_KEY = randomBytes(32).toString("base64");
-    const details = { login: "someone@example.com", password: "hunter2-Secret!", backupCode: "1234 5678" };
+    const details = [{ service: "Netflix", login: "someone@example.com", password: "hunter2-Secret!", backupCode: "1234 5678" }, { service: "Spotify", login: "other@example.com", password: "second" }];
     const sealed = seal(details);
     expect(sealed).not.toContain("hunter2");
     expect(sealed).not.toContain("someone@example.com");
@@ -26,9 +26,14 @@ describe("customer sign-in sealing", () => {
     expect(unseal(sealed)).toEqual(details);
   });
 
+  it("still opens sign-ins saved before there was one per service", () => {
+    process.env.CREDENTIALS_KEY = randomBytes(32).toString("base64");
+    expect(unseal(sealText(JSON.stringify({ login: "a@b.co", password: "pw" })))).toEqual([{ login: "a@b.co", password: "pw" }]);
+  });
+
   it("refuses tampered data or a different key", () => {
     process.env.CREDENTIALS_KEY = randomBytes(32).toString("base64");
-    const sealed = seal({ login: "a@b.co", password: "pw" });
+    const sealed = seal([{ login: "a@b.co", password: "pw" }]);
     const parts = sealed.split(".");
     parts[3] = Buffer.from("tampered").toString("base64url");
     expect(() => unseal(parts.join("."))).toThrow();

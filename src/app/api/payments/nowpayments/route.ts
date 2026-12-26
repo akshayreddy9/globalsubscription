@@ -2,7 +2,7 @@ import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { readCryptoPayment, recordCryptoStatus, settleCryptoPayment, type CryptoPayment } from "@/lib/db/crypto";
 import { readOrder } from "@/lib/db/ops";
-import { alertOrder, emailCustomer, emailTeam } from "@/lib/order-emails";
+import { alertOrder, emailBalance, emailCustomer, emailTeam } from "@/lib/order-emails";
 import { cryptoConfig, isRedeposit, outcomeFor, verifyIpn } from "@/lib/payments/crypto";
 import { fetchPayment } from "@/lib/payments/nowpayments";
 import { absoluteUrl } from "@/lib/seo";
@@ -68,6 +68,7 @@ export async function POST(request: Request): Promise<Response> {
         const order = await readOrder(ours.orderId);
         if (order && (order.status === "new" || order.status === "awaiting_payment")) await emailCustomer("partial", order);
       }
+      if (outcome === "partial" && ours.kind === "topup" && ours.resellerId != null && ours.status !== "partially_paid") await emailBalance("partial", ours.resellerId, ours.amountCents);
       await alertProblem(ours, "partial", `partial:${ref}`);
     });
   }
@@ -75,6 +76,10 @@ export async function POST(request: Request): Promise<Response> {
   if (outcome === "paid") {
     const settled = await settleCryptoPayment(ref);
     if (settled.applied && settled.kind === "order") revalidateTag(TAGS.orders, { expire: 0 });
+    if (settled.applied && settled.kind === "topup" && ours.resellerId != null) {
+      const { resellerId, amountCents } = ours;
+      after(() => emailBalance("added", resellerId, amountCents, settled.balanceCents));
+    }
     if (settled.applied && settled.kind === "order" && ours.orderId) {
       const { orderId } = ours;
       after(async () => {

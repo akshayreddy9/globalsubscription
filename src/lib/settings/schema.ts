@@ -80,15 +80,15 @@ export const defaultSettings: SiteSettings = {
   reviewsUrl: site.reviewsUrl,
   socials: [],
   announcement: { enabled: false, text: "", href: "" },
-  paymentMethods: ["UPI", "Visa", "Mastercard", "PayPal"],
+  paymentMethods: ["USDT", "Bitcoin", "Ethereum", "Account balance"],
   orderPrefix: "SS",
   home: {
     heroEyebrow: "One store · every country · your currency",
     heroTitle: "Premium subscriptions. Fair prices.",
     heroHighlight: "Anywhere.",
-    heroSubtitle: "YouTube Premium, Spotify, Google AI Pro, Microsoft 365 and more — activated on your own account, with prices shown in your currency and delivery in minutes.",
+    heroSubtitle: "YouTube Premium, Spotify, Google AI Pro, Microsoft 365 and more — activated on your own account, with prices shown in your currency and delivery within 6 hours.",
     seoTitle: "Premium Subscriptions at Fair Prices, Worldwide",
-    seoDescription: "YouTube Premium, Spotify, Netflix, Google AI Pro, Microsoft 365 and more — activated on your own account, priced in your currency, delivered in minutes.",
+    seoDescription: "YouTube Premium, Spotify, Netflix, Google AI Pro, Microsoft 365 and more — activated on your own account, priced in your currency, delivered within 6 hours.",
   },
   currency: { ratesAsOf: RATES_AS_OF, rates: Object.fromEntries(CURRENCIES.map((c) => [c.code, c.rate])) },
 };

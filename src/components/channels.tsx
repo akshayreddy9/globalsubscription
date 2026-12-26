@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { startTransition, useActionState, useRef, useState, type RefObject } from "react";
 import { channelHref, channelIcons, channelStyles, channelLabels, enabledChannels, type Channel } from "@/lib/contact";
+import { contactAction } from "@/lib/store-actions";
 import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
@@ -13,13 +14,11 @@ export function ChannelButtons({
   formRef,
   build,
   subject,
-  onSent,
   verb = "Send",
 }: {
   formRef: RefObject<HTMLFormElement | null>;
   build: ((channel: Channel) => string | null) | ((channel: Channel) => Promise<string | null>);
   subject: string;
-  onSent?: (channel: Channel) => void;
   verb?: string;
 }) {
   const [copied, setCopied] = useState<Channel | null>(null);
@@ -61,7 +60,6 @@ export function ChannelButtons({
     } else {
       window.location.assign(channelHref(settings, "email", message, subject));
     }
-    onSent?.(channel);
   }
 
   return (
@@ -79,43 +77,68 @@ export function ChannelButtons({
   );
 }
 
-/** Contact and order-tracking forms. Messages go to support through the configured channels. */
-export function MessageForm({ mode, children }: { mode: "contact" | "track"; children?: ReactNode }) {
+/**
+ * The contact form. "Send message" saves it for the team (admin → Requests); the chat buttons
+ * below open the same message in the customer's own app instead.
+ */
+export function ContactForm() {
   const ref = useRef<HTMLFormElement>(null);
-  const [sent, setSent] = useState(false);
+  const [state, formAction, pending] = useActionState(contactAction, null);
 
-  function build(): string | null {
+  function build(): string {
     const data = new FormData(ref.current!);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    if (mode === "track") {
-      return [`Order status request`, ``, `Order number: ${get("order")}`, `Email used for the order: ${get("email")}`].join("\n");
-    }
     return [`Message from ${get("name")}`, `Email: ${get("email")}`, get("order") ? `Order number: ${get("order")}` : null, ``, get("message")]
       .filter((l): l is string => l !== null)
       .join("\n");
   }
 
+  if (state?.ok) {
+    return (
+      <div role="status" className="card p-8 text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-full bg-lime text-lime-ink">
+          <Icon name="check" className="size-7" />
+        </span>
+        <h2 className="mt-5 text-2xl font-extrabold">Message sent</h2>
+        <p className="mt-3 text-fg-2">Thanks for writing. Our team will answer you by email.</p>
+      </div>
+    );
+  }
+
   return (
-    <form ref={ref} onSubmit={(e) => e.preventDefault()} className="card space-y-4 p-6 sm:p-8">
-      {children}
-      {mode === "contact" && (
-        <Field label="Your name" name="name" required autoComplete="name" />
+    <form
+      ref={ref}
+      // Submitted by hand rather than with `action`, so an error doesn't empty the fields.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => formAction(data));
+      }}
+      className="card space-y-4 p-6 sm:p-8"
+    >
+      <Field label="Your name" name="name" required autoComplete="name" />
+      <Field label="Your email" name="email" type="email" required autoComplete="email" />
+      <Field label="Order number (optional)" name="order" />
+      <div>
+        <label htmlFor="message" className="text-sm font-semibold">
+          Message<span className="text-lime"> *</span>
+        </label>
+        <textarea id="message" name="message" required minLength={5} maxLength={2000} rows={5} className="field mt-2 h-auto py-3" />
+        <p className="mt-1.5 text-xs text-fg-3">Please don&apos;t write a password here.</p>
+      </div>
+      {/* Hidden from people; bots that fill it are ignored. */}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+      {state && !state.ok && (
+        <p role="alert" className="rounded-xl bg-bad/10 p-3 text-sm text-bad">
+          {state.error}
+        </p>
       )}
-      {mode === "track" && <Field label="Order number" name="order" required placeholder="e.g. SS-7Q4K2" />}
-      <Field label={mode === "track" ? "Email used for the order" : "Your email"} name="email" type="email" required autoComplete="email" />
-      {mode === "contact" && (
-        <>
-          <Field label="Order number (optional)" name="order" />
-          <div>
-            <label htmlFor="message" className="text-sm font-semibold">
-              Message
-            </label>
-            <textarea id="message" name="message" required rows={5} maxLength={2000} className="field mt-2 h-auto py-3" />
-          </div>
-        </>
-      )}
-      <ChannelButtons formRef={ref} build={build} subject={mode === "track" ? "Order status request" : "Support request"} onSent={() => setSent(true)} />
-      {sent && <p className="text-sm text-fg-2">Thanks — we reply during team hours, usually within the hour.</p>}
+      <button type="submit" disabled={pending} className="btn btn-primary h-12 w-full text-base">
+        <Icon name="mail" className="size-5" />
+        {pending ? "Sending…" : "Send message"}
+      </button>
+      <p className="text-center text-xs text-fg-3">Or send it from your own app</p>
+      <ChannelButtons formRef={ref} build={build} subject="Support request" />
     </form>
   );
 }

@@ -117,9 +117,12 @@ function orderFilter(opts: { status?: string; q?: string }): { where: string; ar
     args.push(opts.status);
   }
   if (opts.q) {
-    where.push("(id LIKE ? OR customer_email LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?)");
+    // Also what was bought, and the account to activate (`link` is where API orders keep it).
+    where.push(`(id LIKE ? OR customer_email LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ? OR account LIKE ?
+      OR EXISTS (SELECT 1 FROM json_each(orders.lines) l WHERE json_extract(l.value, '$.title') || ' ' || json_extract(l.value, '$.planLabel') LIKE ?)
+      OR id IN (SELECT order_id FROM api_orders WHERE link LIKE ?))`);
     const like = `%${opts.q}%`;
-    args.push(like, like, like, like);
+    args.push(like, like, like, like, like, like, like);
   }
   return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", args };
 }
@@ -303,7 +306,8 @@ export async function deleteReview(id: number): Promise<void> {
 
 /* ---------- Requests (wanted products and restock alerts) ---------- */
 
-export type RequestKind = "request" | "restock";
+/** "message" is one from the contact form: `product` holds who wrote it, `note` the message. */
+export type RequestKind = "request" | "restock" | "message";
 export type RequestStatus = "open" | "done" | "closed";
 
 export interface StoreRequest {

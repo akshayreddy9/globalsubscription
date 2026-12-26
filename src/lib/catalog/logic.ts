@@ -1,3 +1,4 @@
+import { closeMatch } from "@/lib/search";
 import type { Availability, CategorySlug, DeliveryMethod, Plan, Product } from "./types";
 
 export type * from "./types";
@@ -102,12 +103,15 @@ export function heroOrder(p: Product): number {
 
 /** Pure so it can be unit-tested and shared by the shop, category and search views. */
 export function filterAndSort(all: Product[], opts: ListingOptions = {}): Product[] {
+  const { query } = opts;
+  // Close matches only when nothing matches as typed, so "spotfy" still finds Spotify.
+  const matches = !query ? null : all.some((p) => matchesQuery(p, query)) ? matchesQuery : (p: Product, q: string) => closeMatch(`${p.title} ${p.brand}`, q);
   const result = all.filter(
     (p) =>
       (!opts.category || p.category === opts.category) &&
       (!opts.popular || Boolean(p.heroRank || p.featured)) &&
       (!opts.inStockOnly || isInStock(p)) &&
-      (!opts.query || matchesQuery(p, opts.query)),
+      (!query || !matches || matches(p, query)),
   );
   const price = (p: Product) => cheapestPlan(p).priceCents;
   const cmp: Record<SortKey, (a: Product, b: Product) => number> = {

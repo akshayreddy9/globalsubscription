@@ -48,10 +48,13 @@ export function refundsReseller(status: OrderStatus): boolean {
 export const API_ACTIONS = ["services", "add", "status", "balance"] as const;
 export type ApiAction = (typeof API_ACTIONS)[number];
 
+/** Sign-in fields of action=add. Only read from the request body: addresses end up in server logs. */
+const SECRET_PARAMS = ["password", "backup_code"];
+
 /** Reads request parameters from the query string and a form-encoded, multipart or JSON body. */
 export async function readParams(request: Request): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  for (const [k, v] of new URL(request.url).searchParams) out[k] = v;
+  for (const [k, v] of new URL(request.url).searchParams) out[SECRET_PARAMS.includes(k) ? "secret_in_url" : k] = v;
   if (request.method !== "POST") return out;
   const type = request.headers.get("content-type") ?? "";
   try {

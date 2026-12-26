@@ -12,7 +12,7 @@ import { MAX_DISCOUNT_PCT, refundsReseller } from "@/lib/reseller/logic";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo } from "@/lib/orders/pricing";
 import { clearRouteIndex } from "@/lib/route-index";
-import { emailCustomer, updateFor } from "@/lib/order-emails";
+import { emailBalance, emailCustomer, updateFor } from "@/lib/order-emails";
 import { siteSettingsSchema } from "@/lib/settings/schema";
 import { TAGS } from "@/lib/tags";
 import { requireAdmin, signIn, signOut } from "./auth";
@@ -29,6 +29,9 @@ import { closeStuckTopUp } from "@/lib/db/crypto";
  */
 
 export type ActionResult = { ok: true; message?: string; id?: string } | { ok: false; errors: Record<string, string> };
+
+/** Added to a result so the team knows whether the customer heard about it. */
+const MAIL_NOTE = { sent: " The customer was emailed.", failed: " The email to the customer couldn't be sent, so message them yourself.", skipped: "" };
 
 const fail = (message: string, field = "_"): ActionResult => ({ ok: false, errors: { [field]: message } });
 
@@ -227,7 +230,7 @@ export async function updateOrderAction(id: string, patch: { status?: string; ad
   refresh();
   const kind = status && before ? updateFor(before.status, status) : null;
   const mailed = kind ? await emailCustomer(kind, order, refunded) : "skipped";
-  const mailNote = { sent: " The customer was emailed.", failed: " The email to the customer couldn't be sent, so message them yourself.", skipped: "" }[mailed];
+  const mailNote = MAIL_NOTE[mailed];
   const message = status ? `Marked as ${statusInfo[status].label.toLowerCase()}.${mailNote}` : patch.delivery !== undefined ? "Delivery details saved." : "Note saved.";
   if (charged) return { ok: true, message: `${message} ${formatUsd(charged)} taken from the customer's balance again.` };
   return { ok: true, message: refunded ? `${message} ${formatUsd(refunded)} returned to the customer's balance.` : message };
@@ -278,7 +281,9 @@ export async function closeTopUpAction(ref: string, cents: number): Promise<Acti
   const done = await closeStuckTopUp(String(ref), cents);
   if (!done.ok) return fail("This payment is no longer waiting. Refresh the page.");
   refresh();
-  return { ok: true, message: done.balanceCents === null ? "Closed. Nothing was added." : `${formatUsd(cents)} added. Their balance is now ${formatUsd(done.balanceCents)}.` };
+  if (done.balanceCents === null) return { ok: true, message: "Closed. Nothing was added." };
+  const mailed = await emailBalance("added", done.resellerId, cents, done.balanceCents);
+  return { ok: true, message: `${formatUsd(cents)} added. Their balance is now ${formatUsd(done.balanceCents)}.${MAIL_NOTE[mailed]}` };
 }
 
 /* ---------- Resellers ---------- */
@@ -333,7 +338,10 @@ export async function adjustResellerBalanceAction(id: number, input: unknown): P
   const res = await resellers.adjustBalance(Number(id), parsed.data.amountCents, parsed.data.kind, parsed.data.note || null);
   if (!res.ok) return fail(res.error, "amountCents");
   refresh();
-  return { ok: true, message: `Balance is now ${formatUsd(res.balanceCents)}.` };
+  // Corrections and money taken off are the team's own bookkeeping; only added money is announced.
+  const { kind, amountCents } = parsed.data;
+  const mailed = kind === "topup" && amountCents > 0 ? await emailBalance("added", Number(id), amountCents, res.balanceCents) : "skipped";
+  return { ok: true, message: `Balance is now ${formatUsd(res.balanceCents)}.${MAIL_NOTE[mailed]}` };
 }
 
 /* ---------- Reviews ---------- */
@@ -383,7 +391,7 @@ export async function deleteRequestAction(id: number): Promise<ActionResult> {
 /* ---------- Customer sign-in details (encrypted; see lib/credentials.ts) ---------- */
 
 /** Decrypts an order's sign-in details for the signed-in admin and records that they were viewed. */
-export async function revealSignInAction(orderId: string): Promise<{ ok: true; details: SignInDetails } | { ok: false; error: string }> {
+export async function revealSignInAction(orderId: string): Promise<{ ok: true; details: SignInDetails[] } | { ok: false; error: string }> {
   await requireAdmin();
   const row = await readSealedSignIn(String(orderId));
   if (!row) return { ok: false, error: "No sign-in details are stored for this order (already deleted)." };
