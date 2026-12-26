@@ -15,7 +15,7 @@ import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -178,6 +178,13 @@ const upgrades: Record<number, InStatement[]> = {
     {
       sql: `UPDATE settings SET value = json_set(value, '$.contact.whatsapp', ?) WHERE key = 'site' AND coalesce(json_extract(value, '$.contact.whatsapp'), '') = ''`,
       args: [site.contact.whatsapp],
+    },
+  ],
+  // v14: the store's real support email, only where the sample address is still in place.
+  14: [
+    {
+      sql: `UPDATE settings SET value = json_set(value, '$.contact.email', ?) WHERE key = 'site' AND json_extract(value, '$.contact.email') LIKE '%@example.com'`,
+      args: [site.contact.email],
     },
   ],
 };

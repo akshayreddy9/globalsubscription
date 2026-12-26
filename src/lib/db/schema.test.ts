@@ -52,3 +52,27 @@ it("v13 adds the new tables to an existing store without touching its orders", a
     }
   }
 });
+
+it("v14 replaces only the sample support email", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "schema-"));
+  const c = createClient({ url: `file:${join(dir, "t.db")}` });
+  const upgradeFrom13 = async (email: string) => {
+    await c.execute({ sql: "INSERT INTO settings (key, value, updated_at) VALUES ('site', ?, 'x') ON CONFLICT(key) DO UPDATE SET value = excluded.value", args: [JSON.stringify({ name: "Mine", contact: { email, whatsapp: "15550100000" } })] });
+    await c.execute("UPDATE meta SET value = '13' WHERE key = 'schema_version'");
+    await migrate(c);
+    return JSON.parse(String((await c.execute("SELECT value FROM settings WHERE key = 'site'")).rows[0].value));
+  };
+  try {
+    await migrate(c);
+    expect(await upgradeFrom13("support@example.com")).toEqual({ name: "Mine", contact: { email: site.contact.email, whatsapp: "15550100000" } });
+    expect(site.contact.email).toBe("support@suresubs.com");
+    expect(await upgradeFrom13("owner@shop.co")).toMatchObject({ contact: { email: "owner@shop.co" } });
+  } finally {
+    c.close();
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* Windows can keep the file locked for a moment */
+    }
+  }
+});
