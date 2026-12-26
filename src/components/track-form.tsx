@@ -8,7 +8,7 @@ import { useLastOrder } from "@/lib/client/store";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo, type OrderStatus } from "@/lib/orders/pricing";
 import { cryptoStatusLabel } from "@/lib/payments/labels";
-import { cryptoPayLinkAction, trackOrderAction, type TrackResult } from "@/lib/store-actions";
+import { cryptoPayLinkAction, openLoginAction, trackOrderAction, type TrackResult } from "@/lib/store-actions";
 import { useSettings } from "./settings-provider";
 import { Icon } from "./ui";
 
@@ -130,6 +130,8 @@ function OrderStatusCard({ order, email, justPaid }: { order: TrackedOrder; emai
 
       {order.crypto && <CryptoStatus order={order} crypto={order.crypto} email={email} justPaid={justPaid} />}
 
+      {order.hasLogin && <NewLogin orderId={order.id} email={email} />}
+
       {!stopped && (
         <ol className="grid grid-cols-4 gap-2 px-6 pt-6">
           {FLOW.map((s, i) => (
@@ -179,6 +181,51 @@ function OrderStatusCard({ order, email, justPaid }: { order: TrackedOrder; emai
         </div>
       )}
     </section>
+  );
+}
+
+/** The login of a new ready account, fetched only when the customer asks for it. */
+function NewLogin({ orderId, email }: { orderId: string; email: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [pending, start] = useTransition();
+  return (
+    <div className="border-b border-edge bg-lime/[0.06] p-6">
+      <p className="font-semibold">Your new account is ready</p>
+      <p className="mt-1 max-w-xl text-sm text-fg-2">Save the login somewhere safe, and don&apos;t share it. It stays on this page for 30 days.</p>
+      {text !== null && <pre className="mt-3 rounded-xl border border-edge bg-panel-2 p-4 font-mono text-sm break-words whitespace-pre-wrap">{text}</pre>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-bad">
+          {error}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={pending}
+        className="btn btn-primary mt-3"
+        onClick={() => {
+          if (text !== null) {
+            navigator.clipboard.writeText(text).then(
+              () => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              },
+              () => undefined,
+            );
+            return;
+          }
+          start(async () => {
+            setError(null);
+            const r = await openLoginAction(orderId, email).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Try again." }));
+            if (r.ok) setText(r.text);
+            else setError(r.error);
+          });
+        }}
+      >
+        {pending ? "Opening…" : text === null ? "Show my login" : copied ? "Copied ✓" : "Copy login"}
+      </button>
+    </div>
   );
 }
 

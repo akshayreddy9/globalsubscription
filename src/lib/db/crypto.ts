@@ -1,4 +1,6 @@
+import { connection } from "next/server";
 import { all, one, run } from "./client";
+import { CRYPTO_REVIEW } from "@/lib/payments/crypto";
 import { inTransaction, ledger } from "./resellers";
 
 /*
@@ -69,10 +71,51 @@ export async function cryptoPaymentForOrder(orderId: string): Promise<CryptoPaym
   return r ? toPayment(r) : undefined;
 }
 
-/** Recent crypto top-ups of a balance, newest first. */
-export async function cryptoTopUps(resellerId: number, limit = 10): Promise<CryptoPayment[]> {
-  const rows = await all("SELECT * FROM crypto_payments WHERE kind = 'topup' AND reseller_id = ? ORDER BY created_at DESC LIMIT ?", [resellerId, limit]);
-  return rows.map(toPayment);
+/*
+ * A top-up is stuck when money arrived that wasn't applied by itself: too little, a second
+ * transfer, a wrong amount, or a confirmation that hasn't finished within a day.
+ */
+const CONFIRMING = ["confirming", "confirmed", "sending", "finished"];
+const marks = (list: string[]) => list.map(() => "?").join(", ");
+const STUCK = `p.kind = 'topup' AND p.settled = 0 AND (p.status IN (${marks(CRYPTO_REVIEW)}) OR (p.status IN (${marks(CONFIRMING)}) AND p.updated_at < ?))`;
+const stuckArgs = () => [...CRYPTO_REVIEW, ...CONFIRMING, new Date(Date.now() - 86400_000).toISOString()];
+
+export type TopUp = CryptoPayment & { account: string; stuck: boolean };
+
+/** Balance payments in crypto across all accounts, newest first. */
+export async function readTopUps(opts: { stuck?: boolean; resellerId?: number; limit: number; offset?: number }): Promise<TopUp[]> {
+  await connection(); // "stuck" depends on the current time
+  const where = [opts.stuck ? STUCK : "p.kind = 'topup'"];
+  const args: (string | number)[] = [...stuckArgs(), ...(opts.stuck ? stuckArgs() : [])];
+  if (opts.resellerId !== undefined) {
+    where.push("p.reseller_id = ?");
+    args.push(opts.resellerId);
+  }
+  const rows = await all(`SELECT p.*, r.name AS account, (${STUCK}) AS stuck FROM crypto_payments p LEFT JOIN resellers r ON r.id = p.reseller_id WHERE ${where.join(" AND ")} ORDER BY p.created_at DESC, p.ref LIMIT ? OFFSET ?`, [...args, opts.limit, opts.offset ?? 0]);
+  return rows.map((r) => ({ ...toPayment(r), account: String(r.account ?? "Deleted account"), stuck: Number(r.stuck) === 1 }));
+}
+
+export async function countTopUps(stuck: boolean): Promise<number> {
+  await connection();
+  const r = await one<{ n: number }>(`SELECT COUNT(*) AS n FROM crypto_payments p WHERE ${stuck ? STUCK : "p.kind = 'topup'"}`, stuck ? stuckArgs() : []);
+  return Number(r?.n ?? 0);
+}
+
+/**
+ * Closes a stuck top-up by hand: adds `cents` to the balance (0 adds nothing) and settles it, all at
+ * once, so a late confirmation can't add the money a second time.
+ */
+export async function closeStuckTopUp(ref: string, cents: number): Promise<{ ok: true; balanceCents: number | null } | { ok: false }> {
+  return inTransaction(async (tx) => {
+    const row = (await tx.execute({ sql: `SELECT p.* FROM crypto_payments p WHERE p.ref = ? AND ${STUCK}`, args: [ref, ...stuckArgs()] })).rows[0];
+    if (!row || row.reseller_id == null) return { ok: false as const };
+    await tx.execute({ sql: "UPDATE crypto_payments SET settled = 1, status = 'handled', updated_at = ? WHERE ref = ?", args: [now(), ref] });
+    if (!cents) return { ok: true as const, balanceCents: null };
+    const id = Number(row.reseller_id);
+    const added = await tx.execute({ sql: "UPDATE resellers SET balance_cents = balance_cents + ? WHERE id = ?", args: [cents, id] });
+    if (!added.rowsAffected) throw new Error("The balance account no longer exists.");
+    return { ok: true as const, balanceCents: await ledger(tx, id, cents, "topup", null, `Crypto top-up ${ref}, checked by the team`) };
+  });
 }
 
 /** Crypto status per order, for flagging part-paid ones in the admin's order list. */

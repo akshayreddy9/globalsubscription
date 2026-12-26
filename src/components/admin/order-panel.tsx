@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { updateOrderAction, type ActionResult } from "@/lib/admin/actions";
 import type { Order } from "@/lib/db/ops";
 import { formatUsd } from "@/lib/money";
@@ -15,29 +15,64 @@ const tones: Record<string, string> = {
   bad: "data-[on=true]:bg-bad data-[on=true]:text-[#2a0000]",
 };
 
-export function OrderPanel({ order, reviewUrl, storeName, isApi = false }: { order: Order; reviewUrl: string | null; storeName: string; isApi?: boolean }) {
+const stops = (s: OrderStatus) => s === "cancelled" || s === "refunded";
+
+export function OrderPanel({ order, reviewUrl, storeName, isApi = false, balance, crypto, missingLogin, hasLogin, trackUrl, loginPanel }: {
+  order: Order;
+  reviewUrl: string | null;
+  storeName: string;
+  isApi?: boolean;
+  /** Set when the order was paid from a balance. */
+  balance: { cents: number; returned: boolean } | null;
+  crypto: { settled: boolean; review: boolean } | null;
+  /** The customer asked for a new account and its login isn't saved yet. */
+  missingLogin: boolean;
+  hasLogin: boolean;
+  trackUrl: string;
+  loginPanel: ReactNode;
+}) {
   const [note, setNote] = useState(order.adminNote ?? "");
   const [delivery, setDelivery] = useState(order.delivery ?? "");
   const [result, setResult] = useState<ActionResult | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const setStatus = (status: OrderStatus) => start(async () => setResult(await updateOrderAction(order.id, { status })));
+  const setStatus = (status: OrderStatus) => {
+    if (status === order.status) return;
+    const question = questionFor(status);
+    if (question && !window.confirm(question)) return;
+    start(async () => setResult(await updateOrderAction(order.id, { status })));
+  };
+
+  /** What to confirm before a change that moves money or is easy to click by mistake. */
+  function questionFor(status: OrderStatus): string | null {
+    const amount = balance ? formatUsd(balance.cents) : "";
+    if (stops(status) && !stops(order.status)) {
+      const money = balance && !balance.returned ? ` ${amount} goes back to their balance now.` : status === "refunded" ? " This only changes the status here: send the money back yourself." : "";
+      return `Mark this order as ${statusInfo[status].label.toLowerCase()}?${money} The customer sees the new status, and saved passwords for this order are deleted.`;
+    }
+    if ((status === "paid" || status === "delivered") && balance?.returned) return `${amount} went back to the customer's balance when this order was stopped. It will be taken from their balance again. Continue?`;
+    if (stops(order.status) && !stops(status)) return `This order is ${statusInfo[order.status].label.toLowerCase()}. Open it again as “${statusInfo[status].label}”?`;
+    if (status === "delivered" && missingLogin) return "This customer asked for a new account, and its login isn't saved yet. Mark as delivered anyway?";
+    return null;
+  }
   const first = order.customerName.split(" ")[0];
   const phone = order.customerPhone?.replace(/\D/g, "") ?? "";
 
+  const unpaid = order.status === "new" || order.status === "awaiting_payment";
   const templates = [
-    {
+    // Not once money has arrived, even if it still needs checking.
+    unpaid && !balance && !crypto?.settled && !crypto?.review && {
       key: "payment",
       label: "Payment link message",
-      text: `Hi ${first}, thanks for your order ${order.id} with ${storeName}! Everything is available. Total: ${formatUsd(order.totalCents)} USD. Pay securely here: [PAYMENT LINK]. We start delivery as soon as payment is confirmed.`,
+      text: `Hi ${first}, thanks for your order ${order.id} with ${storeName}! Everything is available. Total: ${formatUsd(order.totalCents)} USD. Pay securely here: ${crypto ? trackUrl : "[PAYMENT LINK]"}. We start delivery as soon as payment is confirmed.`,
     },
-    {
+    order.status === "delivered" && {
       key: "delivered",
       label: "Delivered + review link",
-      text: `Hi ${first}, your order ${order.id} has been delivered. If anything isn't working, just reply — it's covered by our warranty.${reviewUrl ? ` If you have a minute, we'd love an honest review: ${reviewUrl}` : ""}`,
+      text: `Hi ${first}, your order ${order.id} has been delivered.${hasLogin ? ` Open your new account's login here, with the email you ordered with: ${trackUrl}\n` : ""} If anything isn't working, just reply — it's covered by our warranty.${reviewUrl ? ` If you have a minute, we'd love an honest review: ${reviewUrl}` : ""}`,
     },
-  ];
+  ].filter((t) => t !== false);
 
   async function copy(key: string, text: string) {
     try {
@@ -61,6 +96,8 @@ export function OrderPanel({ order, reviewUrl, storeName, isApi = false }: { ord
         </div>
         {result && <p className={`text-sm ${result.ok ? "text-good" : "text-bad"}`}>{result.ok ? result.message : Object.values(result.errors)[0]}</p>}
       </Card>
+
+      {loginPanel}
 
       {isApi && (
         <Card title="Delivery details" description="Sent to the reseller through the API once the order is Delivered (activation link, code, or instructions).">

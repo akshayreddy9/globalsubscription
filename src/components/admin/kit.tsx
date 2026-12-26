@@ -115,7 +115,7 @@ export function Select<T extends string>({ label, hint, value, onChange, options
   );
 }
 
-export function Toggle({ checked, onChange, label, description, size = "md" }: { checked: boolean; onChange: (v: boolean) => void; label?: string; description?: string; size?: "sm" | "md" }) {
+export function Toggle({ checked, onChange, label, name, description, size = "md" }: { checked: boolean; onChange: (v: boolean) => void; description?: string; size?: "sm" | "md" } & ({ label: string; name?: string } | { label?: undefined; /** What a screen reader says when there is no visible label. */ name: string })) {
   const sm = size === "sm";
   return (
     <label className="group flex cursor-pointer items-start gap-3 select-none">
@@ -123,7 +123,7 @@ export function Toggle({ checked, onChange, label, description, size = "md" }: {
         type="button"
         role="switch"
         aria-checked={checked}
-        aria-label={label ? undefined : "Toggle"}
+        aria-label={name ?? label}
         onClick={() => onChange(!checked)}
         className={`relative shrink-0 rounded-full transition-colors duration-200 ${sm ? "mt-0 h-5 w-9" : "mt-0.5 h-6 w-11"} ${checked ? "bg-lime shadow-[0_0_16px_-2px] shadow-lime/50" : "bg-white/12 group-hover:bg-white/18"}`}
       >

@@ -52,7 +52,10 @@ export async function writeCategory(category: Category, previousSlug?: string): 
     statements.push({ sql: "DELETE FROM categories WHERE slug = ?", args: [previousSlug] });
     // Move products to the renamed category, inside their JSON as well.
     statements.push({ sql: "UPDATE products SET category = ?, data = json_set(data, '$.category', ?) WHERE category = ?", args: [category.slug, category.slug, previousSlug] });
+    // Old links keep working: remember where the page went, without redirect chains.
+    statements.push(...movePage("category", previousSlug, category.slug, now()));
   }
+  statements.push(keepPage("category", category.slug));
   statements.push({ sql: "INSERT INTO categories (slug, position, data) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE SET data = excluded.data", args: [category.slug, position, JSON.stringify(category)] });
   await batch(statements);
 }
@@ -150,7 +153,12 @@ export async function readPolicies(): Promise<Policy[]> {
 export async function writePolicy(policy: Policy, previousSlug?: string): Promise<void> {
   const position = (await one<{ p: number }>("SELECT position AS p FROM policies WHERE slug = ?", [previousSlug ?? policy.slug]))?.p ?? (await nextPosition("policies"));
   const statements = [];
-  if (previousSlug && previousSlug !== policy.slug) statements.push({ sql: "DELETE FROM policies WHERE slug = ?", args: [previousSlug] });
+  if (previousSlug && previousSlug !== policy.slug) {
+    statements.push({ sql: "DELETE FROM policies WHERE slug = ?", args: [previousSlug] });
+    // Old links keep working: remember where the page went, without redirect chains.
+    statements.push(...movePage("policies", previousSlug, policy.slug, now()));
+  }
+  statements.push(keepPage("policies", policy.slug));
   statements.push({ sql: "INSERT INTO policies (slug, position, data) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE SET data = excluded.data", args: [policy.slug, position, JSON.stringify(policy)] });
   await batch(statements);
 }
@@ -172,6 +180,28 @@ export async function writeRedirect(from: string, to: string): Promise<void> {
 
 export async function deleteRedirect(from: string): Promise<void> {
   await run("DELETE FROM redirects WHERE from_slug = ?", [from]);
+}
+
+/** Sections with their own old addresses, named as in the URL. Products use `redirects`. */
+export type PageSection = "category" | "policies";
+export type PageRedirects = Record<PageSection, Record<string, string>>;
+
+function movePage(section: PageSection, from: string, to: string, at: string) {
+  return [
+    { sql: "INSERT INTO page_redirects (section, from_slug, to_slug, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(section, from_slug) DO UPDATE SET to_slug = excluded.to_slug", args: [section, from, to, at] },
+    { sql: "UPDATE page_redirects SET to_slug = ? WHERE section = ? AND to_slug = ?", args: [to, section, from] },
+  ];
+}
+
+/** A page that exists at an address must not redirect away from it. */
+const keepPage = (section: PageSection, slug: string) => ({ sql: "DELETE FROM page_redirects WHERE section = ? AND from_slug = ?", args: [section, slug] });
+
+/** Old category and policy addresses → current ones, per section. */
+export async function readPageRedirects(): Promise<PageRedirects> {
+  const rows = await all<{ section: string; from_slug: string; to_slug: string }>("SELECT section, from_slug, to_slug FROM page_redirects ORDER BY from_slug");
+  const out: PageRedirects = { category: {}, policies: {} };
+  for (const r of rows) if (r.section === "category" || r.section === "policies") out[r.section][r.from_slug] = r.to_slug;
+  return out;
 }
 
 /* ---------- helpers ---------- */

@@ -2,19 +2,20 @@
 
 import { useState, useTransition } from "react";
 import { deleteSignInAction, revealSignInAction } from "@/lib/admin/actions";
+import { dateTimeIn } from "@/lib/admin/time";
 import type { SignInDetails } from "@/lib/credentials";
 
 /**
  * The customer's sign-in details for an order. Hidden until an admin clicks "Show"; the details
  * are decrypted on the server for that click only and never kept in the page's HTML.
  */
-export function SignInPanel({ orderId, savedAt, viewedAt }: { orderId: string; savedAt: string; viewedAt: string | null }) {
+export function SignInPanel({ orderId, savedAt, viewedAt, timeZone }: { orderId: string; savedAt: string; viewedAt: string | null; timeZone: string }) {
   const [details, setDetails] = useState<SignInDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  const when = (iso: string) => dateTimeIn(iso, timeZone);
 
   if (gone) return <p className="text-sm text-fg-3">Sign-in details deleted.</p>;
 

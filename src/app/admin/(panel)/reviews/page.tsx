@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PageTitle } from "@/components/admin/kit";
 import { ReviewQueue } from "@/components/admin/review-queue";
 import { readReviews, type ReviewStatus } from "@/lib/db/ops";
-import { readProducts } from "@/lib/db/repo";
+import { readProducts, readSettings } from "@/lib/db/repo";
 
 export const metadata: Metadata = { title: "Reviews" };
 
@@ -17,7 +17,7 @@ const TABS: { key: ReviewStatus | "all"; label: string }[] = [
 export default async function ReviewsAdminPage({ searchParams }: PageProps<"/admin/reviews">) {
   const sp = await searchParams;
   const tab = TABS.find((t) => t.key === sp.status)?.key ?? "pending";
-  const [reviews, rows] = await Promise.all([readReviews(tab === "all" ? {} : { status: tab }), readProducts({ includeInactive: true })]);
+  const [reviews, rows, settings] = await Promise.all([readReviews(tab === "all" ? {} : { status: tab }), readProducts({ includeInactive: true }), readSettings()]);
   const titles = Object.fromEntries(rows.map((r) => [r.product.slug, r.product.title]));
   return (
     <>
@@ -30,7 +30,7 @@ export default async function ReviewsAdminPage({ searchParams }: PageProps<"/adm
         ))}
       </nav>
       {reviews.length ? (
-        <ReviewQueue reviews={reviews} titles={titles} />
+        <ReviewQueue reviews={reviews} titles={titles} timeZone={settings.supportHours.timeZone} />
       ) : (
         <p className="rounded-2xl border border-dashed border-white/10 px-4 py-16 text-center text-sm text-fg-3">{tab === "pending" ? "Nothing waiting. New reviews appear here first." : "No reviews here yet."}</p>
       )}

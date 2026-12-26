@@ -2,7 +2,7 @@
 
 One storefront that sells the same set of services to customers in every country, built SEO-first with Next.js 16 (App Router, Cache Components) and Tailwind CSS 4.
 
-> **Status: working storefront with chat/email ordering.** Customers browse, pick plans, apply a coupon and place an order. The order is saved with a number (e.g. `SS-7QK3M`) and sent to your team by WhatsApp, Telegram or email; the team replies with a payment link. Customers can track the order and, after delivery, leave a verified review. The catalog and prices are **samples**, and a banner says so on every page. Everything — products, prices, stock, orders, reviews, coupons, texts and settings — is managed in the admin panel at `/admin`. Online card payment and customer accounts are not built yet.
+> **Status: working storefront with chat/email ordering.** Customers browse, pick plans and place an order. The order is saved with a number (e.g. `SS-7QK3M`) and sent to your team by WhatsApp, Telegram or email; the team replies with a payment link. Customers can track the order and, after delivery, leave a verified review. The catalog and prices are **samples**, and a banner says so on every page. Everything — products, prices, stock, orders, reviews, texts and settings — is managed in the admin panel at `/admin`. Online card payment and customer accounts are not built yet.
 
 ## Quick start
 
@@ -35,7 +35,7 @@ npm run dev                  # http://localhost:3000
 | `/shop` | All products with search (`?q=`), sort and filters. The header search shows instant results as you type |
 | `/category/{slug}` | Category listing with intro and FAQs |
 | `/product/{slug}` | Plan picker, availability check, delivery, warranty, FAQs |
-| `/cart` | Cart, coupon code and order form → the order is saved with a number (e.g. `SS-7QK3M`), then sent via WhatsApp / Telegram / email |
+| `/cart` | Cart and order form → the order is saved with a number (e.g. `SS-7QK3M`), then sent via WhatsApp / Telegram / email |
 | `/track-order` | Live order status from order number + email |
 | `/review?t=…` | Private review link the customer gets after delivery (verified purchases only) |
 | `/request` | Ask for a service you don't sell yet |
@@ -49,21 +49,22 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 | Admin page | What you control |
 | --- | --- |
 | Dashboard | New orders, paid revenue (30 days), items needing a reply, latest orders, launch checklist, out-of-stock plans |
-| Orders | Every saved order: search, filter by status, mark paid / delivered / cancelled / refunded, message the customer, copy reply templates, internal notes, review link |
+| Orders | Every saved order: search, filter by status, mark paid / delivered / cancelled / refunded, message the customer, copy reply templates, internal notes, review link, send the login of a new account (encrypted) |
 | Reviews | Approve, hide, reply to or delete reviews. Only published reviews show on the site and in search results |
-| Requests | Back-in-stock alerts grouped by product, and "wanted service" requests |
-| Coupons | Percent or fixed-amount codes with minimum order, usage limit and expiry |
-| Resellers | Reseller API accounts: create a key, set their discount, add or remove prepaid balance, pause access, replace a leaked key, see their orders and balance history |
+| Requests | Back-in-stock alerts grouped by plan, and "wanted service" requests |
+| Resellers | Reseller API accounts: create a key, set their discount, add or remove prepaid balance, pause access, replace a leaked key, see their orders and balance history, settle crypto top-ups that got stuck |
 | Products | Add / edit / hide / delete / reorder; plans and prices; one-click stock per plan; colours, badge, delivery, countries, FAQs, related items, SEO title and description |
 | Categories | Names, intro text, colours, SEO, FAQs, order |
 | Store settings | Name, legal details, About text, **email / WhatsApp / Telegram**, team hours, homepage headline, announcement bar, social and review links, payment methods, order prefix, currency rates, preview mode |
 | Home & FAQs | "Is this safe?" points and homepage FAQs |
 | Policies | Policy pages, and whether each is reviewed (drafts stay out of search) |
-| Redirects | Old product URL → new one (renaming a product adds one automatically) |
+| Redirects | Old product URL → new one. Renaming a product, category or policy adds one automatically |
 
 **Set-up:** add `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` (32+ random characters) to `.env.local` — see `.env.example`. Sign-in is limited to 5 wrong attempts per 15 minutes, sessions last 12 hours, and every admin action re-checks the session on the server.
 
 **Data:** stored in SQLite at `data/store.db` (created and filled with the sample catalog on first run; git-ignored). In production set `DATABASE_URL` / `DATABASE_AUTH_TOKEN` to a hosted libSQL database such as Turso so data survives redeploys. The files `src/config/*.ts`, `src/lib/catalog/seed.ts` and `src/lib/content.ts` are now only first-run defaults.
+
+**Daily clean-up:** a Vercel schedule (`vercel.json` → `src/app/api/jobs/cleanup/route.ts`) deletes customer passwords after 7 days and new-account logins after 30, even if nobody opens the admin.
 
 ## Customer accounts and balance
 

@@ -2,20 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/admin/kit";
 import { RequestList, RestockGroups } from "@/components/admin/request-list";
+import { restockGroups } from "@/lib/admin/restock";
 import { readRequests } from "@/lib/db/ops";
-import { readProducts } from "@/lib/db/repo";
+import { readProducts, readSettings } from "@/lib/db/repo";
 
 export const metadata: Metadata = { title: "Requests" };
 
 export default async function RequestsPage({ searchParams }: PageProps<"/admin/requests">) {
   const sp = await searchParams;
   const showAll = sp.show === "all";
-  const [restock, wanted, rows] = await Promise.all([readRequests({ kind: "restock", status: "open" }), readRequests({ kind: "request", ...(showAll ? {} : { status: "open" as const }) }), readProducts({ includeInactive: true })]);
-  const products = new Map(rows.map((r) => [r.product.slug, r.product]));
-  const groups = [...new Set(restock.map((r) => r.productSlug ?? r.product))].map((slug) => {
-    const p = products.get(slug);
-    return { slug, title: p?.title ?? slug, inStock: Boolean(p?.plans.every((pl) => pl.inStock)), requests: restock.filter((r) => (r.productSlug ?? r.product) === slug) };
-  });
+  const [restock, wanted, rows, settings] = await Promise.all([readRequests({ kind: "restock", status: "open" }), readRequests({ kind: "request", ...(showAll ? {} : { status: "open" as const }) }), readProducts({ includeInactive: true }), readSettings()]);
+  const groups = restockGroups(restock, rows);
 
   return (
     <>
@@ -33,7 +30,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/admin/r
             {showAll ? "Show open only" : "Show all"}
           </Link>
         </div>
-        {wanted.length ? <RequestList requests={wanted} /> : <p className="rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-fg-3">No requests yet. Customers can send one from the “Request a subscription” page.</p>}
+        {wanted.length ? <RequestList requests={wanted} timeZone={settings.supportHours.timeZone} /> : <p className="rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center text-sm text-fg-3">No requests yet. Customers can send one from the “Request a subscription” page.</p>}
       </section>
     </>
   );

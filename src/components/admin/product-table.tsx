@@ -140,7 +140,7 @@ export function ProductTable({ rows, categories, waiting = {} }: { rows: Row[]; 
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Toggle size="sm" checked={r.active} onChange={(v) => run({ kind: "active", id: p.id, active: v }, () => setProductActiveAction(p.id, v))} />
+                <Toggle size="sm" name={`${p.title} is live on the store`} checked={r.active} onChange={(v) => run({ kind: "active", id: p.id, active: v }, () => setProductActiveAction(p.id, v))} />
                 <Link href={`/admin/products/${p.id}`} className="rounded-full bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-fg-2 transition hover:bg-white/10 hover:text-fg">
                   Edit
                 </Link>

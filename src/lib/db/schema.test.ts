@@ -29,3 +29,26 @@ it("v12 fills in the WhatsApp number only when none is set", async () => {
     }
   }
 });
+
+it("v13 adds the new tables to an existing store without touching its orders", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "schema-"));
+  const c = createClient({ url: `file:${join(dir, "t.db")}` });
+  try {
+    await migrate(c);
+    await c.execute("DROP TABLE order_logins");
+    await c.execute("DROP TABLE page_redirects");
+    await c.execute("INSERT INTO orders (id, created_at, updated_at, status, channel, customer_name, customer_email, lines, subtotal_cents, total_cents) VALUES ('K-1', 'x', 'x', 'paid', 'email', 'A', 'a@b.co', '[]', 100, 100)");
+    await c.execute("UPDATE meta SET value = '12' WHERE key = 'schema_version'");
+    await migrate(c);
+    expect((await c.execute("SELECT COUNT(*) AS n FROM order_logins")).rows[0].n).toBe(0);
+    expect((await c.execute("SELECT COUNT(*) AS n FROM page_redirects")).rows[0].n).toBe(0);
+    expect((await c.execute("SELECT status FROM orders WHERE id = 'K-1'")).rows[0].status).toBe("paid");
+  } finally {
+    c.close();
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* Windows can keep the file locked for a moment */
+    }
+  }
+});

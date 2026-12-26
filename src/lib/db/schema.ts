@@ -15,7 +15,7 @@ import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -89,6 +89,10 @@ const TABLES = [
   // v8: customers' sign-in details for "set up on my account" orders, sealed (AES-256-GCM) before
   // storage and deleted once the order is closed or after 7 days. See lib/credentials.ts.
   `CREATE TABLE IF NOT EXISTS order_credentials (order_id TEXT PRIMARY KEY, sealed TEXT NOT NULL, created_at TEXT NOT NULL, viewed_at TEXT)`,
+  // v13: the login of a "new ready account", sealed the same way, shown to the customer on their order.
+  `CREATE TABLE IF NOT EXISTS order_logins (order_id TEXT PRIMARY KEY, sealed TEXT NOT NULL, created_at TEXT NOT NULL, seen_at TEXT)`,
+  // v13: old addresses of renamed categories and policies (products use `redirects`).
+  `CREATE TABLE IF NOT EXISTS page_redirects (section TEXT NOT NULL, from_slug TEXT NOT NULL, to_slug TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (section, from_slug))`,
 ];
 
 const upgrades: Record<number, InStatement[]> = {

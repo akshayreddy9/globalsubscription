@@ -401,6 +401,27 @@ export async function refundToBalance(orderId: string): Promise<number> {
   return (await refundApiOrder(orderId)) + (await refundWalletPayment(orderId));
 }
 
+/**
+ * Takes a returned payment from the balance again, when a cancelled or refunded order is reopened.
+ * `cents` is 0 when nothing was returned. Refuses if the balance no longer covers it.
+ */
+export async function chargeBalanceAgain(orderId: string): Promise<{ ok: true; cents: number } | { ok: false; cents: number }> {
+  return inTransaction(async (tx) => {
+    for (const [table, amount] of [["wallet_payments", "amount_cents"], ["api_orders", "charge_cents"]] as const) {
+      const row = (await tx.execute({ sql: `SELECT reseller_id, ${amount} AS cents FROM ${table} WHERE order_id = ? AND refunded = 1`, args: [orderId] })).rows[0];
+      if (!row) continue;
+      const cents = Number(row.cents);
+      const id = Number(row.reseller_id);
+      const paid = await tx.execute({ sql: "UPDATE resellers SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ?", args: [cents, id, cents] });
+      if (!paid.rowsAffected) return { ok: false as const, cents };
+      await tx.execute({ sql: `UPDATE ${table} SET refunded = 0 WHERE order_id = ?`, args: [orderId] });
+      await ledger(tx, id, -cents, "order", orderId, "Charged again: order reopened");
+      return { ok: true as const, cents };
+    }
+    return { ok: true as const, cents: 0 };
+  });
+}
+
 /** Whether a website order was paid from a balance, for the admin order page. */
 export async function walletPaymentFor(orderId: string): Promise<{ resellerId: number; amountCents: number; refunded: boolean } | undefined> {
   const r = await one("SELECT reseller_id, amount_cents, refunded FROM wallet_payments WHERE order_id = ?", [orderId]);

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NavLinks, NavList } from "@/components/admin/nav";
 import { isAdmin } from "@/lib/admin/auth";
+import { countTopUps } from "@/lib/db/crypto";
 import { openCounts, orderStats } from "@/lib/db/ops";
 import { logoutAction } from "@/lib/admin/actions";
 import { requireAdmin } from "@/lib/admin/auth";
@@ -58,11 +59,11 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
   );
 }
 
-/** Navigation with "needs attention" counts (new orders, reviews waiting, open requests). */
+/** Navigation with "needs attention" counts (orders to deliver or check, reviews waiting, open requests, stuck balance payments). */
 async function CountedNav({ variant }: { variant: "side" | "top" }) {
   if (!(await isAdmin())) return <NavList pathname={null} variant={variant} />;
-  const [stats, open] = await Promise.all([orderStats(), openCounts()]);
-  return <NavLinks variant={variant} counts={{ "/admin/orders": stats.newCount + stats.toDeliver, "/admin/reviews": open.pendingReviews, "/admin/requests": open.openRequests }} />;
+  const [stats, open, stuck] = await Promise.all([orderStats(), openCounts(), countTopUps(true)]);
+  return <NavLinks variant={variant} counts={{ "/admin/orders": stats.toDeliver + stats.toCheck, "/admin/reviews": open.pendingReviews, "/admin/requests": open.openRequests, "/admin/resellers": stuck }} />;
 }
 
 /** Verifies the session on the server before any admin page renders. */

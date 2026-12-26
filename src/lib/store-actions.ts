@@ -9,15 +9,15 @@ import { CRYPTO_REVIEW, cryptoEnabled } from "@/lib/payments/crypto";
 import { openCryptoInvoice } from "@/lib/payments/checkout";
 import { absoluteUrl } from "@/lib/seo";
 import { readProducts, readSettings } from "@/lib/db/repo";
-import { allow, insertOrder, insertRequest, readCoupon, readOrder, readOrderByReviewToken, upsertReview } from "@/lib/db/ops";
+import { allow, insertOrder, insertRequest, readOrder, readOrderByReviewToken, upsertReview } from "@/lib/db/ops";
 import { currentCustomer } from "@/lib/account/session";
 import { payOrderFromBalance, walletForCustomer } from "@/lib/db/resellers";
 import { clientIp } from "@/lib/ip";
-import { applyCoupon, makeOrderId, normaliseCode, priceCart, type PricedLine } from "@/lib/orders/pricing";
+import { makeOrderId, priceCart, type PricedLine } from "@/lib/orders/pricing";
 import { coinLabel } from "@/lib/payments/labels";
 import { TAGS } from "@/lib/tags";
-import { credentialsEnabled, seal } from "@/lib/credentials";
-import { purgeOldSignIns, saveSealedSignIn } from "@/lib/db/credentials";
+import { credentialsEnabled, seal, unsealText } from "@/lib/credentials";
+import { markLoginSeen, purgeOldSignIns, readSealedLogin, saveSealedSignIn } from "@/lib/db/credentials";
 
 /*
  * Public actions used by the storefront. Anything a visitor sends is validated and
@@ -52,7 +52,6 @@ async function pricedProducts() {
 const orderSchema = z.object({
   lines: linesSchema,
   channel: z.enum(["whatsapp", "telegram", "instagram", "email"]),
-  coupon: z.string().max(40).optional(),
   /** Signed-in customers can pay from their account balance; the order is then saved as paid. */
   payWithBalance: z.boolean().optional(),
   /** Pay automatically in crypto on the NOWPayments page; the order is marked paid when it confirms. */
@@ -102,13 +101,8 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
       // The order still stands; the team can ask for the sign-in in chat.
     }
   };
-  let priced = priceCart(lines, await pricedProducts());
+  const priced = priceCart(lines, await pricedProducts());
   if (!priced.ok) return priced;
-  const code = parsed.data.coupon ? normaliseCode(parsed.data.coupon) : "";
-  if (code) {
-    priced = applyCoupon(priced, await readCoupon(code));
-    if (!priced.ok) return priced;
-  }
 
   const settings = await readSettings();
 
@@ -200,7 +194,7 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
 const CRYPTO_BUSY = ["confirming", "confirmed", "sending", ...CRYPTO_REVIEW];
 
 export type TrackResult =
-  | { ok: true; order: { id: string; status: string; createdAt: string; updatedAt: string; deliveredAt: string | null; lines: PricedLine[]; totalCents: number; discountCents: number; reviewToken: string | null; crypto: { status: string; canPay: boolean; received: string | null } | null } }
+  | { ok: true; order: { id: string; status: string; createdAt: string; updatedAt: string; deliveredAt: string | null; lines: PricedLine[]; totalCents: number; discountCents: number; reviewToken: string | null; crypto: { status: string; canPay: boolean; received: string | null } | null; /** A new account's login is ready to be shown (see openLoginAction). */ hasLogin: boolean } }
   | { ok: false; error: string };
 
 /** `auto`: the page refreshing an order it already shows, which gets its own, larger allowance. */
@@ -227,8 +221,29 @@ export async function trackOrderAction(rawId: string, rawEmail: string, auto = f
       discountCents: order.discountCents,
       reviewToken: order.reviewToken,
       crypto: pay ? { status: pay.status, canPay: open && !pay.settled && cryptoEnabled() && !CRYPTO_BUSY.includes(pay.status), received: pay.paidAmount && Number(pay.paidAmount) > 0 ? `${pay.paidAmount} ${coinLabel(pay.payCurrency)}`.trim() : null } : null,
+      hasLogin: order.status === "delivered" && Boolean(await readSealedLogin(order.id)),
     },
   };
+}
+
+/**
+ * The login of a new ready account, for the customer who ordered it. Asked for with a click, and
+ * only once the order is delivered; the order number and email must match, as for tracking.
+ */
+export async function openLoginAction(rawId: string, rawEmail: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  if (!(await allow(`login:${await clientIp()}`, 10, HOUR))) return { ok: false, error: "Too many tries. Please wait a little or message us." };
+  const id = String(rawId ?? "").trim().toUpperCase();
+  const order = id ? await readOrder(id) : undefined;
+  if (!order || order.customerEmail !== String(rawEmail ?? "").trim().toLowerCase()) return { ok: false, error: "We couldn't find that order. Look it up again." };
+  const row = order.status === "delivered" ? await readSealedLogin(order.id) : undefined;
+  if (!row) return { ok: false, error: "These details are no longer here. Please message us." };
+  try {
+    const text = unsealText(row.sealed);
+    await markLoginSeen(order.id);
+    return { ok: true, text };
+  } catch {
+    return { ok: false, error: "We couldn't open these details. Please message us." };
+  }
 }
 
 /** A fresh crypto payment page for an unpaid crypto order (e.g. the customer closed the first one). */
@@ -287,7 +302,7 @@ export async function submitReviewAction(token: string, input: unknown): Promise
 
 const requestSchema = z.object({
   kind: z.enum(["request", "restock"]),
-  product: z.string().trim().min(2, "Tell us which service").max(120),
+  product: z.string().trim().min(2, "Tell us which service").max(140),
   productSlug: z.string().max(80).optional(),
   contact: z.string().trim().min(5, "Add an email or WhatsApp number so we can reply").max(120),
   country: z.string().trim().max(60).optional(),

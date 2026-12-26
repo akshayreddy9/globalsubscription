@@ -1,4 +1,4 @@
-import { readCategories, readPolicies, readProducts, readRedirects } from "@/lib/db/repo";
+import { readCategories, readPageRedirects, readPolicies, readProducts, readRedirects } from "@/lib/db/repo";
 import type { RouteIndex } from "./routing";
 
 /*
@@ -12,12 +12,13 @@ let cached: { at: number; value: Promise<RouteIndex> } | null = null;
 export function getRouteIndex(): Promise<RouteIndex> {
   if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
   const value = (async () => {
-    const [products, categories, policies, redirects] = await Promise.all([readProducts(), readCategories(), readPolicies(), readRedirects()]);
+    const [products, categories, policies, redirects, pageRedirects] = await Promise.all([readProducts(), readCategories(), readPolicies(), readRedirects(), readPageRedirects()]);
     return {
       products: new Set(products.map((r) => r.product.slug)),
       categories: new Set(categories.map((c) => c.slug)),
       policies: new Set(policies.map((p) => p.slug)),
       redirects,
+      pageRedirects,
     };
   })();
   value.catch(() => {

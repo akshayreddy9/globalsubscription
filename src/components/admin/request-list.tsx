@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { closeRestockAlertsAction, deleteRequestAction, setRequestStatusAction } from "@/lib/admin/actions";
+import { dateTimeIn } from "@/lib/admin/time";
 import type { StoreRequest } from "@/lib/db/ops";
 import { Badge } from "./kit";
 
@@ -11,20 +12,20 @@ function contactHref(contact: string): string | null {
   return digits.length >= 8 ? `https://wa.me/${digits}` : null;
 }
 
-export function RestockGroups({ groups }: { groups: { slug: string; title: string; inStock: boolean; requests: StoreRequest[] }[] }) {
+export function RestockGroups({ groups }: { groups: { product: string; state: "back" | "out" | "hidden" | "gone"; requests: StoreRequest[] }[] }) {
   const [pending, start] = useTransition();
   return (
     <div className="grid gap-3 md:grid-cols-2">
       {groups.map((g) => (
-        <div key={g.slug} className={`rounded-2xl border bg-white/[0.02] p-4 ${g.inStock ? "border-good/30" : "border-white/[0.07]"}`}>
+        <div key={g.product} className={`rounded-2xl border bg-white/[0.02] p-4 ${g.state === "back" ? "border-good/30" : "border-white/[0.07]"}`}>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="font-bold">{g.title}</p>
+              <p className="font-bold">{g.product}</p>
               <p className="text-xs text-fg-3">
-                {g.requests.length} waiting · {g.inStock ? <span className="text-good">back in stock — message them!</span> : "still out of stock"}
+                {g.requests.length} waiting · {g.state === "back" ? <span className="text-good">back in stock — message them!</span> : g.state === "out" ? "still out of stock" : g.state === "hidden" ? "this product is hidden from the store" : "this plan is no longer sold"}
               </p>
             </div>
-            <button type="button" disabled={pending} onClick={() => start(async () => void (await closeRestockAlertsAction(g.slug)))} className="shrink-0 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-fg-2 hover:bg-white/10">
+            <button type="button" disabled={pending} onClick={() => start(async () => void (await closeRestockAlertsAction(g.product)))} className="shrink-0 rounded-full bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-fg-2 hover:bg-white/10">
               All notified ✓
             </button>
           </div>
@@ -50,7 +51,7 @@ export function RestockGroups({ groups }: { groups: { slug: string; title: strin
   );
 }
 
-export function RequestList({ requests }: { requests: StoreRequest[] }) {
+export function RequestList({ requests, timeZone }: { requests: StoreRequest[]; timeZone: string }) {
   const [pending, start] = useTransition();
   const act = (fn: () => Promise<unknown>) => start(async () => void (await fn()));
   return (
@@ -65,7 +66,7 @@ export function RequestList({ requests }: { requests: StoreRequest[] }) {
                 <Badge tone={r.status === "open" ? "warn" : r.status === "done" ? "good" : "neutral"}>{r.status === "open" ? "Open" : r.status === "done" ? "Answered" : "Closed"}</Badge>
               </div>
               <p className="mt-0.5 text-xs text-fg-3">
-                {new Date(r.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+                {dateTimeIn(r.createdAt, timeZone)}
                 {r.country && ` · ${r.country}`} ·{" "}
                 {href ? (
                   <a href={href} target="_blank" rel="noopener noreferrer" className="font-mono text-fg-2 hover:text-lime">
