@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import { expect, it } from "vitest";
 import { site } from "@/config/site";
+import { defaultSettings } from "@/lib/settings/schema";
 import { migrate } from "./schema";
 
 it("v12 fills in the WhatsApp number only when none is set", async () => {
@@ -67,6 +68,35 @@ it("v14 replaces only the sample support email", async () => {
     expect(await upgradeFrom13("support@example.com")).toEqual({ name: "Mine", contact: { email: site.contact.email, whatsapp: "15550100000" } });
     expect(site.contact.email).toBe("support@suresubs.com");
     expect(await upgradeFrom13("owner@shop.co")).toMatchObject({ contact: { email: "owner@shop.co" } });
+  } finally {
+    c.close();
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* Windows can keep the file locked for a moment */
+    }
+  }
+});
+
+it("v15 corrects the payment methods and delivery wording only where they are still the old defaults", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "schema-"));
+  const c = createClient({ url: `file:${join(dir, "t.db")}` });
+  const upgradeFrom14 = async (value: unknown) => {
+    await c.execute({ sql: "UPDATE settings SET value = ? WHERE key = 'site'", args: [JSON.stringify(value)] });
+    await c.execute("UPDATE meta SET value = '14' WHERE key = 'schema_version'");
+    await migrate(c);
+    return JSON.parse(String((await c.execute("SELECT value FROM settings WHERE key = 'site'")).rows[0].value));
+  };
+  // Written out in full: these are the exact texts the live store was saved with.
+  const heroSubtitle = "YouTube Premium, Spotify, Google AI Pro, Microsoft 365 and more — activated on your own account, with prices shown in your currency and delivery in minutes.";
+  const seoDescription = "YouTube Premium, Spotify, Netflix, Google AI Pro, Microsoft 365 and more — activated on your own account, priced in your currency, delivered in minutes.";
+  try {
+    await migrate(c);
+    const fixed = await upgradeFrom14({ name: "Mine", paymentMethods: ["UPI", "Visa", "Mastercard", "PayPal"], home: { heroTitle: "Hi", heroSubtitle, seoDescription } });
+    expect(fixed).toEqual({ name: "Mine", paymentMethods: defaultSettings.paymentMethods, home: { heroTitle: "Hi", heroSubtitle: defaultSettings.home.heroSubtitle, seoDescription: defaultSettings.home.seoDescription } });
+    expect(JSON.stringify(fixed)).not.toMatch(/minutes|PayPal/);
+    const own = { name: "Mine", paymentMethods: ["Visa"], home: { heroSubtitle: "Mine", seoDescription: "Mine too" } };
+    expect(await upgradeFrom14(own)).toEqual(own);
   } finally {
     c.close();
     try {

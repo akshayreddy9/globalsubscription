@@ -76,7 +76,7 @@ export function RequestList({ requests, timeZone }: { requests: StoreRequest[]; 
                   <span className="font-mono text-fg-2">{r.contact}</span>
                 )}
               </p>
-              {r.note && <p className="mt-2 text-sm text-fg-2">{r.note}</p>}
+              {r.note && <p className="mt-2 text-sm break-words whitespace-pre-line text-fg-2">{r.note}</p>}
             </div>
             <div className="flex gap-1.5">
               {r.status !== "done" && (
@@ -96,7 +96,7 @@ export function RequestList({ requests, timeZone }: { requests: StoreRequest[]; 
               <button
                 type="button"
                 onClick={() => {
-                  if (confirm("Delete this request?")) act(() => deleteRequestAction(r.id));
+                  if (confirm(r.kind === "message" ? "Delete this message?" : "Delete this request?")) act(() => deleteRequestAction(r.id));
                 }}
                 className="rounded-full px-2 py-1.5 text-xs text-fg-3 hover:text-bad"
               >

@@ -9,7 +9,7 @@ import { SiteFooter, SiteHeader } from "./site-chrome";
 export async function StoreChrome({ children }: { children: ReactNode }) {
   const [products, categories] = await Promise.all([listProducts(), listCategories()]);
   const catName = Object.fromEntries(categories.map((c) => [c.slug, c.name]));
-  // Only the fields the search dropdown needs are sent to the browser.
+  // Only the fields the search dropdown and the cart count need are sent to the browser.
   const index: SearchItem[] = [
     ...products.map((p) => ({
       kind: "product" as const,
@@ -18,6 +18,7 @@ export async function StoreChrome({ children }: { children: ReactNode }) {
       meta: [p.brand, catName[p.category]].filter(Boolean).join(" · "),
       priceCents: cheapestPlan(p).priceCents,
       inStock: isInStock(p),
+      plans: p.plans.map((plan) => plan.id),
       hue: `linear-gradient(135deg, ${p.art.from}, ${p.art.to})`,
       ink: p.art.ink,
     })),

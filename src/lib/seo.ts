@@ -103,8 +103,9 @@ export function productLd(
     category: category.name,
     sku: product.id,
     url: absoluteUrl(paths.product(product.slug)),
-    // Generated share image (src/app/product/[slug]/opengraph-image.tsx); Product rich results need one.
-    image: absoluteUrl(`${paths.product(product.slug)}/opengraph-image`),
+    // Product rich results need an image. Next adds a code to the address of opengraph-image.tsx
+    // that can't be known here, so the same picture is also served at this fixed address.
+    image: absoluteUrl(`${paths.product(product.slug)}/share-image`),
     offers: {
       "@type": "AggregateOffer",
       priceCurrency: "USD",

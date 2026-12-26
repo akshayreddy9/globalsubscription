@@ -115,5 +115,6 @@ describe("filterAndSort", () => {
     const all = await listProducts();
     expect(filterAndSort(all, { query: "MICROSOFT family" }).map((p) => p.slug)).toEqual(["microsoft-365-family"]);
     expect(filterAndSort(all, { query: "nonexistent" })).toEqual([]);
+    expect(filterAndSort(all, { query: "spotfy" }).map((p) => p.slug)).toEqual(["spotify-premium"]);
   });
 });

@@ -105,16 +105,16 @@ export async function countTopUps(stuck: boolean): Promise<number> {
  * Closes a stuck top-up by hand: adds `cents` to the balance (0 adds nothing) and settles it, all at
  * once, so a late confirmation can't add the money a second time.
  */
-export async function closeStuckTopUp(ref: string, cents: number): Promise<{ ok: true; balanceCents: number | null } | { ok: false }> {
+export async function closeStuckTopUp(ref: string, cents: number): Promise<{ ok: true; resellerId: number; balanceCents: number | null } | { ok: false }> {
   return inTransaction(async (tx) => {
     const row = (await tx.execute({ sql: `SELECT p.* FROM crypto_payments p WHERE p.ref = ? AND ${STUCK}`, args: [ref, ...stuckArgs()] })).rows[0];
     if (!row || row.reseller_id == null) return { ok: false as const };
     await tx.execute({ sql: "UPDATE crypto_payments SET settled = 1, status = 'handled', updated_at = ? WHERE ref = ?", args: [now(), ref] });
-    if (!cents) return { ok: true as const, balanceCents: null };
     const id = Number(row.reseller_id);
+    if (!cents) return { ok: true as const, resellerId: id, balanceCents: null };
     const added = await tx.execute({ sql: "UPDATE resellers SET balance_cents = balance_cents + ? WHERE id = ?", args: [cents, id] });
     if (!added.rowsAffected) throw new Error("The balance account no longer exists.");
-    return { ok: true as const, balanceCents: await ledger(tx, id, cents, "topup", null, `Crypto top-up ${ref}, checked by the team`) };
+    return { ok: true as const, resellerId: id, balanceCents: await ledger(tx, id, cents, "topup", null, `Crypto top-up ${ref}, checked by the team`) };
   });
 }
 

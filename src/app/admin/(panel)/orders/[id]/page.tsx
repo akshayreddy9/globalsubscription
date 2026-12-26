@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Badge, PageTitle } from "@/components/admin/kit";
 import { OrderPanel } from "@/components/admin/order-panel";
 import { SignInPanel } from "@/components/admin/sign-in-panel";
 import { LoginPanel } from "@/components/admin/login-panel";
 import { dateTimeIn } from "@/lib/admin/time";
 import { credentialsEnabled, KEEP_LOGIN_DAYS } from "@/lib/credentials";
-import { purgeOldSignIns, readSealedLogin, readSealedSignIn } from "@/lib/db/credentials";
+import { readSealedLogin, readSealedSignIn } from "@/lib/db/credentials";
 import { cryptoPaymentForOrder } from "@/lib/db/crypto";
 import { readOrder } from "@/lib/db/ops";
 import { readSettings } from "@/lib/db/repo";
@@ -23,7 +24,7 @@ export const metadata: Metadata = { title: "Order" };
 
 export default async function OrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
-  await purgeOldSignIns();
+  await connection(); // saved sign-ins and logins expire, so what shows depends on the current time
   const [order, settings, api, wallet, crypto, signIn, login] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id), cryptoPaymentForOrder(id), readSealedSignIn(id), readSealedLogin(id)]);
   if (!order) notFound();
   const info = statusInfo[order.status];

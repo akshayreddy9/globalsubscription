@@ -39,8 +39,8 @@ export default async function ResellersPage() {
     },
     {
       name: "Add order",
-      params: "key, action=add, service, link, quantity (optional, default 1), country (optional, 2-letter code)",
-      body: `curl -X POST ${endpoint} \\\n  -d key=YOUR_API_KEY \\\n  -d action=add \\\n  -d service=101 \\\n  -d link=customer@example.com \\\n  -d quantity=1`,
+      params: "key, action=add, service, link, password (optional), login (optional, default link), backup_code (optional), quantity (optional, default 1), country (optional, 2-letter code)",
+      body: `curl -X POST ${endpoint} \\\n  -d key=YOUR_API_KEY \\\n  -d action=add \\\n  -d service=101 \\\n  -d link=customer@example.com \\\n  --data-urlencode "password=CUSTOMER_PASSWORD" \\\n  -d quantity=1`,
       reply: `{ "order": 10001 }`,
     },
     {
@@ -92,7 +92,10 @@ export default async function ResellersPage() {
             <div className="card grid gap-2 p-5 text-sm text-fg-2">
               <h3 className="font-extrabold text-fg">Good to know</h3>
               <p>
-                <strong className="text-fg">link</strong> is the customer&apos;s account email (or your own order reference) — it tells us whose account to set up. Never put a password in it: we arrange sign-in with you privately.
+                <strong className="text-fg">link</strong> is the customer&apos;s account email (or your own order reference) — it tells us whose account to set up. Never put a password in it.
+              </p>
+              <p>
+                <strong className="text-fg">password</strong> lets us activate the plan without asking you first. It is encrypted when it arrives, seen only by our team, and deleted when the order is done (7 days at most). Add <strong className="text-fg">backup_code</strong> if the account has 2-step verification, and <strong className="text-fg">login</strong> if it isn&apos;t the same as link. Send these in the POST body, never in the URL. If your panel can&apos;t send them, leave them out and we&apos;ll arrange the sign-in with you privately.
               </p>
               <p>
                 <strong className="text-fg">rate</strong> is the price per 1000, the format reseller panels expect. One unit is one subscription, so the price per order is in <strong className="text-fg">price</strong> (rate ÷ 1000).

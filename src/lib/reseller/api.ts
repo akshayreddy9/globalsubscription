@@ -2,6 +2,8 @@ import { after } from "next/server";
 import { isCountryCode } from "@/config/countries";
 import { deliveryLabels, isAvailableIn } from "@/lib/catalog/logic";
 import type { Product } from "@/lib/catalog/types";
+import { credentialsEnabled, seal } from "@/lib/credentials";
+import { saveSealedSignIn } from "@/lib/db/credentials";
 import { readCategories, readProducts, readSettings } from "@/lib/db/repo";
 import { placeApiOrder, readApiOrders, serviceByNumber, serviceNumbers, type ApiOrderView, type Reseller } from "@/lib/db/resellers";
 import { alertOrder } from "@/lib/order-emails";
@@ -55,12 +57,31 @@ function availabilityText(p: Product): string {
   return `${a.kind === "only" ? "only" : "except"}: ${a.countries.join(",")}`;
 }
 
+/**
+ * The customer's sign-in, sealed like the website checkout does (see lib/credentials.ts). Optional:
+ * without a password the team arranges the sign-in with the reseller. Checked before any money moves.
+ */
+function readSignIn(params: Record<string, string>, link: string): { sealed: string | null } | { error: string } {
+  if (params.secret_in_url) return { error: "Send password and backup_code in the POST body, never in the URL" };
+  const password = params.password ?? "";
+  const login = (params.login ?? "").trim() || link;
+  const backupCode = (params.backup_code ?? "").trim();
+  if (!password) return backupCode || params.login ? { error: "Incorrect password: send it together with login or backup_code" } : { sealed: null };
+  if (password.length > 200) return { error: "Incorrect password: at most 200 characters" };
+  if (login.length < 3 || login.length > 200) return { error: "Incorrect login: 3–200 characters" };
+  if (backupCode.length > 120) return { error: "Incorrect backup_code: at most 120 characters" };
+  if (!credentialsEnabled()) return { error: "Passwords can't be accepted right now. Send the order without one and message us" };
+  return { sealed: seal([{ login, password, backupCode: backupCode || undefined }]) };
+}
+
 /** action=add — places an order paid from the reseller's balance. */
 export async function addOrder(reseller: Reseller, params: Record<string, string>): Promise<Json> {
   const serviceNum = toId(params.service);
   if (!serviceNum) return { error: "Incorrect service ID" };
   const link = (params.link ?? "").trim();
   if (link.length < 3 || link.length > 200) return { error: "Incorrect link: send the customer's account email or a reference (3–200 characters)" };
+  const signIn = readSignIn(params, link);
+  if ("error" in signIn) return signIn;
   const quantity = params.quantity === undefined || params.quantity === "" ? 1 : toId(params.quantity);
   if (!quantity) return { error: "Incorrect quantity" };
 
@@ -96,6 +117,13 @@ export async function addOrder(reseller: Reseller, params: Record<string, string
       chargeCents,
     });
     if (saved.ok) {
+      if (signIn.sealed) {
+        try {
+          await saveSealedSignIn(orderId, signIn.sealed);
+        } catch {
+          // The order is placed and paid; the team can still ask the reseller for the sign-in.
+        }
+      }
       after(() => alertOrder("deliver", orderId));
       return { order: saved.num };
     }

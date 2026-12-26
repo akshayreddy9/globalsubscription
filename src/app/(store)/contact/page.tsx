@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MessageForm } from "@/components/channels";
+import { ContactForm } from "@/components/channels";
 import { SupportStatus } from "@/components/prefs";
 import { Icon, PageHeader } from "@/components/ui";
 import { channelHandle, channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib/contact";
@@ -17,7 +17,7 @@ export default async function ContactPage() {
     <>
       <PageHeader eyebrow="Support" title="Talk to a real person" intro="Questions before buying, help with activation, or anything else — write to us and our team replies during working hours." />
       <div className="container-x grid gap-8 pt-10 lg:grid-cols-[1fr_380px]">
-        <MessageForm mode="contact" />
+        <ContactForm />
         <aside className="space-y-4">
           <div className="card p-6">
             <SupportStatus variant="card" />

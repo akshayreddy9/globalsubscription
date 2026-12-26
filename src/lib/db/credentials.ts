@@ -11,8 +11,9 @@ export async function saveSealedSignIn(orderId: string, sealed: string): Promise
   ]);
 }
 
+/** The saved sign-in, unless it is past its keep time (even if the daily clean-up hasn't run yet). */
 export async function readSealedSignIn(orderId: string): Promise<{ sealed: string; createdAt: string; viewedAt: string | null } | undefined> {
-  const r = await one<{ sealed: string; created_at: string; viewed_at: string | null }>("SELECT sealed, created_at, viewed_at FROM order_credentials WHERE order_id = ?", [orderId]);
+  const r = await one<{ sealed: string; created_at: string; viewed_at: string | null }>("SELECT sealed, created_at, viewed_at FROM order_credentials WHERE order_id = ? AND created_at >= ?", [orderId, daysAgo(KEEP_DAYS)]);
   return r ? { sealed: String(r.sealed), createdAt: String(r.created_at), viewedAt: r.viewed_at ? String(r.viewed_at) : null } : undefined;
 }
 

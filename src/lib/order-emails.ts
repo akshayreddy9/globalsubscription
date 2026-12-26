@@ -2,6 +2,7 @@ import type { Order } from "@/lib/db/ops";
 import { readSealedLogin } from "@/lib/db/credentials";
 import { allow, readOrder } from "@/lib/db/ops";
 import { readSettings } from "@/lib/db/repo";
+import { ownerEmail, readReseller } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { absoluteUrl } from "@/lib/seo";
 import { sendStoreMail, type StoreMail } from "@/lib/account/email";
@@ -61,6 +62,29 @@ export async function emailCustomer(kind: CustomerUpdate, order: Order, toBalanc
     return await sendStoreMail({ ...customerMail(kind, order, { hasLogin, toBalanceCents }), to: order.customerEmail, storeName: name });
   } catch (err) {
     console.error("[orders] Could not prepare an email:", err instanceof Error ? err.message : err);
+    return "failed";
+  }
+}
+
+/**
+ * Tells the owner of a balance that money was added, or that a top-up arrived short. It goes to
+ * the customer account that owns the balance, or else to the reseller's contact if it's an email.
+ */
+export async function emailBalance(kind: "added" | "partial", resellerId: number, cents: number, balanceCents = 0): Promise<"sent" | "failed" | "skipped"> {
+  try {
+    const owner = await ownerEmail(resellerId);
+    const contact = owner ?? (await readReseller(resellerId))?.contact.trim() ?? "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) return "skipped";
+    const mail: Mail =
+      kind === "added"
+        ? { subject: `${formatUsd(cents)} was added to your balance`, text: ["Your payment arrived and your balance went up. You can use it for your next order right away."], items: [`Added: ${formatUsd(cents)}`, `Balance now: ${formatUsd(balanceCents)}`] }
+        : { subject: "Part of your balance payment arrived", text: ["Some of your crypto payment arrived, but less than the amount you chose, so your balance hasn't gone up yet.", "Your money isn't lost. Please reply to this email and we'll sort it out with you. Don't send a second payment before we answer."], items: [`Amount you chose: ${formatUsd(cents)}`] };
+    // Resellers without a website account have no balance page to open.
+    const button = owner ? { label: "See your balance", url: absoluteUrl("/account") } : undefined;
+    const { name } = await readSettings();
+    return await sendStoreMail({ ...mail, button, to: contact, storeName: name });
+  } catch (err) {
+    console.error("[balance] Could not prepare an email:", err instanceof Error ? err.message : err);
     return "failed";
   }
 }

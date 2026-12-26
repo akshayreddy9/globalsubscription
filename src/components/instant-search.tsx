@@ -16,6 +16,11 @@ const SearchIndexContext = createContext<SearchItem[]>([]);
 
 export type { SearchItem };
 
+/** The catalog as the browser knows it: also used to count only what's still sold in the cart. */
+export function useSearchItems(): SearchItem[] {
+  return useContext(SearchIndexContext);
+}
+
 export function SearchIndexProvider({ items, children }: { items: SearchItem[]; children: ReactNode }) {
   return <SearchIndexContext.Provider value={items}>{children}</SearchIndexContext.Provider>;
 }
@@ -106,7 +111,7 @@ export function SearchForm({ defaultValue, size = "md" }: { defaultValue?: strin
       {showList && (
         <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-edge-2 bg-panel/95 shadow-2xl shadow-black/60 backdrop-blur-xl">
           <ul id={listId} role="listbox" aria-label="Search suggestions" className="max-h-[min(26rem,60dvh)] overflow-y-auto p-1.5">
-            {results.length === 0 && <li className="px-3 py-3 text-sm text-fg-3">No exact match — try another word, or see all results.</li>}
+            {results.length === 0 && <li className="px-3 py-3 text-sm text-fg-3">No match — try another word, or see all results.</li>}
             {results.map((r, i) => (
               <li key={r.href} id={`${id}-opt-${i}`} role="option" aria-selected={active === i}>
                 <Link

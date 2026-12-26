@@ -58,7 +58,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         </nav>
         <form className="min-w-56 flex-1" action="/admin/orders">
           {status && <input type="hidden" name="status" value={status} />}
-          <input name="q" defaultValue={q} placeholder="Search number, name, email or phone…" aria-label="Search orders" className="w-full rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm focus:border-lime/70 focus:outline-none" />
+          <input name="q" defaultValue={q} placeholder="Search number, name, email, phone, product or account…" aria-label="Search orders" className="w-full rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm focus:border-lime/70 focus:outline-none" />
         </form>
       </div>
 

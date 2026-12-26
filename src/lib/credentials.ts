@@ -17,6 +17,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
  */
 
 export interface SignInDetails {
+  /** Which service it is for, when an order has a separate sign-in per service. */
+  service?: string;
   login: string;
   password: string;
   backupCode?: string;
@@ -60,10 +62,12 @@ export function unsealText(sealed: string): string {
   return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
 }
 
-export function seal(details: SignInDetails): string {
+export function seal(details: SignInDetails[]): string {
   return sealText(JSON.stringify(details));
 }
 
-export function unseal(sealed: string): SignInDetails {
-  return JSON.parse(unsealText(sealed)) as SignInDetails;
+export function unseal(sealed: string): SignInDetails[] {
+  const saved = JSON.parse(unsealText(sealed)) as SignInDetails | SignInDetails[];
+  // Orders saved before there was one sign-in per service hold a single object.
+  return Array.isArray(saved) ? saved : [saved];
 }

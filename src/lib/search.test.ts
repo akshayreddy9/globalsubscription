@@ -23,6 +23,13 @@ describe("instant search", () => {
   it("ignores case, accents and punctuation", () => {
     expect(search(items, "  MÍCROSOFT-365 ")[0].href).toBe("/product/microsoft-365");
   });
+  it("forgives typos, but only when nothing matches as typed", () => {
+    for (const q of ["spotfy", "sptoify", "spotfi", "Spotify premum"]) expect(search(items, q)[0]?.href, q).toBe("/product/spotify-premium");
+    expect(search(items, "yuotube")[0].href).toBe("/product/youtube-premium");
+    expect(search(items, "micorsoft 365")[0].href).toBe("/product/microsoft-365");
+    expect(search(items, "spotify").map((r) => r.href)).toEqual(["/product/spotify-premium"]);
+    expect(search(items, "abc")).toEqual([]);
+  });
   it("returns nothing for an empty or unmatched query", () => {
     expect(search(items, "   ")).toEqual([]);
     expect(search(items, "netflix")).toEqual([]);

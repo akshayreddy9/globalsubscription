@@ -9,22 +9,30 @@ import { addToCart, clearCart, maxQtyFor, rememberOrder, setLineQty, useCart, us
 import { formatEstimate, formatUsd } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
 import type { Channel } from "@/lib/contact";
+import { paths } from "@/lib/seo";
 import { accountSummaryAction, type AccountSummary } from "@/lib/account/actions";
 import { placeOrderAction } from "@/lib/store-actions";
 import { ChannelButtons, Field } from "./channels";
+import { useSearchItems } from "./instant-search";
 import { RestockForm } from "./request-form";
 import { AvailabilityBadge, CurrencyNote, DealPrice, Price } from "./prefs";
 import { useSettings } from "./settings-provider";
 import { BulkNote, ContactNote, GuaranteeBadges, Icon, ProductArt } from "./ui";
 
 export function CartButton() {
-  const count = useCart().reduce((n, l) => n + l.qty, 0);
+  const count = useCartCount();
   return (
     <Link href="/cart" className="relative grid size-10 place-items-center rounded-full border border-edge bg-panel hover:border-edge-2" aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}>
       <Icon name="cart" className="size-5" />
       {count > 0 && <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-lime px-1 text-[11px] font-bold text-lime-ink">{count}</span>}
     </Link>
   );
+}
+
+/** How many items the cart page will show: plans no longer sold are left out there, so they don't count here. */
+function useCartCount(): number {
+  const plans = useSearchItems().flatMap((i) => (i.plans ?? []).map((id) => `${i.href} ${id}`));
+  return useCart().reduce((n, l) => (plans.includes(`${paths.product(l.slug)} ${l.planId}`) ? n + l.qty : n), 0);
 }
 
 /* ---------- Product page plan selector ---------- */
@@ -124,8 +132,8 @@ export function PlanPicker({ product }: { product: Product }) {
         </div>
       )}
 
-      {/* Sticky buy bar on phones, shown once the main buttons scroll out of view. */}
-      <MobileBuyBar visible={!actionsVisible && !toast} title={product.title} planLabel={plan.label} cents={plan.priceCents} disabled={blocked} onBuy={buyNow} />
+      {/* Sticky buy bar, shown whenever the main buttons are out of view. */}
+      <BuyBar visible={!actionsVisible && !toast} title={product.title} planLabel={plan.label} cents={plan.priceCents} disabled={blocked} onBuy={buyNow} />
 
       {toast && <AddedPanel product={product} planLabel={plan.label} cents={plan.priceCents} onClose={() => setToast(false)} />}
     </div>
@@ -145,7 +153,7 @@ function useInView(ref: React.RefObject<HTMLElement | null>): boolean {
   return inView;
 }
 
-function MobileBuyBar({ visible, title, planLabel, cents, disabled, onBuy }: { visible: boolean; title: string; planLabel: string; cents: number; disabled: boolean; onBuy: () => void }) {
+function BuyBar({ visible, title, planLabel, cents, disabled, onBuy }: { visible: boolean; title: string; planLabel: string; cents: number; disabled: boolean; onBuy: () => void }) {
   // Lets the floating chat button move up while the bar is showing.
   useEffect(() => {
     if (visible) document.body.dataset.buybar = "on";
@@ -158,9 +166,9 @@ function MobileBuyBar({ visible, title, planLabel, cents, disabled, onBuy }: { v
   return (
     <div
       aria-hidden={!visible}
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-night/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-transform duration-200 lg:hidden ${visible ? "translate-y-0" : "pointer-events-none translate-y-full"}`}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-night/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl transition-transform duration-200 ${visible ? "translate-y-0" : "pointer-events-none translate-y-full"}`}
     >
-      <div className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-[1176px] items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs text-fg-3">
             {title} · {planLabel}
@@ -177,7 +185,7 @@ function MobileBuyBar({ visible, title, planLabel, cents, disabled, onBuy }: { v
 
 /** Confirms an add-to-cart and offers the two obvious next steps. */
 function AddedPanel({ product, planLabel, cents, onClose }: { product: Product; planLabel: string; cents: number; onClose: () => void }) {
-  const count = useCart().reduce((n, l) => n + l.qty, 0);
+  const count = useCartCount();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -255,6 +263,8 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
   });
   const total = cartTotalCents(lines);
   const unavailable = lines.some((l) => !l.plan.inStock);
+  // Services set up on an account, each with its own sign-in (gift cards and keys need none).
+  const services = [...new Set(lines.filter((l) => maxQtyFor(l.plan) === 1).map((l) => l.product.title))];
 
   if (sent) {
     return (
@@ -326,11 +336,11 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
     if (!form || !form.reportValidity()) return;
     const data = new FormData(form);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(get) };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(data) };
     setOrderError(null);
     setPaying(true);
     try {
-      const result = await placeOrderAction({ lines: cartInput, channel: "email", customer, signIn: signInFields(get), payWithBalance: true }).catch(() => ({
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", customer, signIn: signInFields(data), payWithBalance: true }).catch(() => ({
         ok: false as const,
         error: "We couldn't reach the store. Check your connection and try again.",
       }));
@@ -348,11 +358,11 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
     if (!form || !form.reportValidity()) return;
     const data = new FormData(form);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(get) };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(data) };
     setOrderError(null);
     setCryptoBusy(true);
     try {
-      const result = await placeOrderAction({ lines: cartInput, channel: "email", customer, signIn: signInFields(get), payWithCrypto: true }).catch(() => ({
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", customer, signIn: signInFields(data), payWithCrypto: true }).catch(() => ({
         ok: false as const,
         error: "We couldn't reach the store. Check your connection and try again.",
       }));
@@ -374,10 +384,10 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
   async function build(channel: Channel): Promise<string | null> {
     const data = new FormData(formRef.current!);
     const get = (k: string) => String(data.get(k) ?? "").trim();
-    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(get) };
+    const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(data) };
     setOrderError(null);
     // The order is saved and re-priced on the server first; the message carries its number.
-    const result = await placeOrderAction({ lines: cartInput, channel, customer, signIn: signInFields(get) }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+    const result = await placeOrderAction({ lines: cartInput, channel, customer, signIn: signInFields(data) }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
     if (!result.ok) {
       setOrderError(result.error);
       return null;
@@ -462,7 +472,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
           <Field label="Your name" name="name" required autoComplete="name" />
           <Field label="Email for delivery" name="email" type="email" required autoComplete="email" />
           <Field label="WhatsApp / phone (optional)" name="phone" type="tel" autoComplete="tel" />
-          <AccountChoice secureLogin={secureLogin} />
+          <AccountChoice secureLogin={secureLogin} services={services} />
           <div>
             <label htmlFor="f-note" className="text-sm font-semibold">
               Note (optional)
@@ -504,18 +514,26 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
   );
 }
 
+/** Everything typed into the sign-in boxes: one entry per box, with the service it is for (empty when one box covers all). */
+function signInBoxes(data: FormData) {
+  const get = (k: string) => String(data.get(k) ?? "").trim();
+  return data.getAll("signInFor").map((service, i) => ({ service: String(service), login: get(`accountEmail-${i}`), password: get(`accountPassword-${i}`), backupCode: get(`backupCode-${i}`) }));
+}
+
 /** The checkout's "set up on" answer, as one line for the order. */
-function accountChoice(get: (k: string) => string): string {
-  return get("setup") === "new" ? "New ready account (we create one)" : `Own account: ${get("accountEmail")}`;
+function accountChoice(data: FormData): string {
+  if (data.get("setup") === "new") return "New ready account (we create one)";
+  return `Own account: ${signInBoxes(data).map((b) => (b.service ? `${b.service}: ${b.login}` : b.login)).join("; ")}`;
 }
 
 /**
  * Sign-in details for the server only. They go to placeOrderAction, which seals them, and are
  * never added to the customer object, so they can't end up in the WhatsApp/Telegram/email message.
  */
-function signInFields(get: (k: string) => string): { login: string; password: string; backupCode?: string } | undefined {
-  if (get("setup") === "new" || !get("accountPassword")) return undefined;
-  return { login: get("accountEmail"), password: String(get("accountPassword")), backupCode: get("backupCode") || undefined };
+function signInFields(data: FormData): { service?: string; login: string; password: string; backupCode?: string }[] | undefined {
+  const boxes = signInBoxes(data);
+  if (data.get("setup") === "new" || !boxes.length || boxes.some((b) => !b.password)) return undefined;
+  return boxes.map((b) => ({ ...b, service: b.service || undefined, backupCode: b.backupCode || undefined }));
 }
 
 /**
@@ -523,10 +541,14 @@ function signInFields(get: (k: string) => string): { login: string; password: st
  * With `secureLogin` (encryption configured on the server) we ask for the sign-in here — email,
  * password and a 2-step-verification backup code — so the team can sign in without an OTP.
  * Without it, only the email is asked and the sign-in is arranged in chat.
+ * With several `services` in the cart, each gets its own sign-in unless one covers them all.
  */
-function AccountChoice({ secureLogin }: { secureLogin: boolean }) {
+function AccountChoice({ secureLogin, services }: { secureLogin: boolean; services: string[] }) {
   const [mode, setMode] = useState<"own" | "new">("own");
-  const [show, setShow] = useState(false);
+  const [sameForAll, setSameForAll] = useState(false);
+  const several = services.length > 1;
+  // "" is a box that isn't tied to one service.
+  const boxes = several && !sameForAll ? services : [""];
   const option = (value: "own" | "new", title: string, body: string) => (
     <label
       className={`flex cursor-pointer gap-3 rounded-2xl border p-3.5 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-lime ${mode === value ? "border-lime bg-lime/[0.07]" : "border-edge bg-panel-2 hover:border-edge-2"}`}
@@ -545,27 +567,19 @@ function AccountChoice({ secureLogin }: { secureLogin: boolean }) {
       </legend>
       {option("own", "On my own account", "We sign in once, turn the plan on and sign out. Your history and settings stay.")}
       {mode === "own" && (
-        <div className="pl-1">
-          <label htmlFor="f-accountEmail" className="text-sm font-semibold">
-            Email or phone you sign in with<span className="text-lime"> *</span>
-          </label>
-          <input id="f-accountEmail" name="accountEmail" required maxLength={120} autoComplete="off" placeholder="e.g. yourname@gmail.com" className="field mt-2" />
+        <div className="grid gap-4 pl-1">
+          {several && (
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-fg-2">
+              <input type="checkbox" checked={sameForAll} onChange={(e) => setSameForAll(e.target.checked)} className="mt-1 accent-[var(--color-lime)]" />
+              I use the same sign-in for all {services.length} services
+            </label>
+          )}
+          {boxes.map((service, i) => (
+            <SignInBox key={service} index={i} service={service} secureLogin={secureLogin} />
+          ))}
           {secureLogin ? (
-            <>
-              <label htmlFor="f-accountPassword" className="mt-4 block text-sm font-semibold">
-                Account password<span className="text-lime"> *</span>
-              </label>
-              <div className="relative mt-2">
-                <input id="f-accountPassword" name="accountPassword" type={show ? "text" : "password"} required maxLength={200} autoComplete="off" spellCheck={false} className="field pr-16" />
-                <button type="button" onClick={() => setShow((v) => !v)} className="absolute inset-y-0 right-3 my-auto h-7 rounded-lg px-2 text-xs font-semibold text-fg-2 hover:text-lime">
-                  {show ? "Hide" : "Show"}
-                </button>
-              </div>
-              <label htmlFor="f-backupCode" className="mt-4 block text-sm font-semibold">
-                Backup code <span className="font-normal text-fg-3">(if the account has 2-step verification)</span>
-              </label>
-              <input id="f-backupCode" name="backupCode" maxLength={120} autoComplete="off" spellCheck={false} placeholder="e.g. 1234 5678" className="field mt-2 font-mono" />
-              <p className="mt-1.5 text-xs leading-relaxed text-fg-3">
+            <div>
+              <p className="text-xs leading-relaxed text-fg-3">
                 A backup code lets us sign in without sending you an OTP. For Google: myaccount.google.com → Security → 2-Step Verification → Backup codes. Give us one unused code.
               </p>
               <p className="mt-3 flex gap-2 rounded-xl border border-lime/25 bg-lime/[0.06] p-3 text-xs leading-relaxed text-fg-2">
@@ -574,14 +588,47 @@ function AccountChoice({ secureLogin }: { secureLogin: boolean }) {
                   Encrypted as soon as you send it, seen only by our team, and deleted when your order is done (7 days at most). <strong className="text-fg">Change your password after we finish.</strong>
                 </span>
               </p>
-            </>
+            </div>
           ) : (
-            <p className="mt-1.5 text-xs text-fg-3">We&apos;ll ask for the sign-in privately in chat after payment.</p>
+            <p className="text-xs text-fg-3">We&apos;ll ask for the sign-in privately in chat after payment.</p>
           )}
         </div>
       )}
       {option("new", "Give me a new ready account", "Best if your account has extra security or you'd rather not share it. We create a fresh account with the plan already active.")}
     </fieldset>
+  );
+}
+
+/** One sign-in: for a single service of the order (`service`), or for the whole order. */
+function SignInBox({ index, service, secureLogin }: { index: number; service: string; secureLogin: boolean }) {
+  const [show, setShow] = useState(false);
+  const id = (field: string) => `f-${field}-${index}`;
+  return (
+    <div role="group" aria-label={service ? `Sign-in for ${service}` : "Sign-in"} className={service ? "rounded-2xl border border-edge p-4" : undefined}>
+      <input type="hidden" name="signInFor" value={service} />
+      {service && <p className="mb-3 text-sm font-extrabold">{service}</p>}
+      <label htmlFor={id("accountEmail")} className="text-sm font-semibold">
+        Email or phone you sign in with<span className="text-lime"> *</span>
+      </label>
+      <input id={id("accountEmail")} name={`accountEmail-${index}`} required minLength={3} maxLength={120} autoComplete="off" placeholder="e.g. yourname@gmail.com" className="field mt-2" />
+      {secureLogin && (
+        <>
+          <label htmlFor={id("accountPassword")} className="mt-4 block text-sm font-semibold">
+            Account password<span className="text-lime"> *</span>
+          </label>
+          <div className="relative mt-2">
+            <input id={id("accountPassword")} name={`accountPassword-${index}`} type={show ? "text" : "password"} required maxLength={200} autoComplete="off" spellCheck={false} className="field pr-16" />
+            <button type="button" onClick={() => setShow((v) => !v)} className="absolute inset-y-0 right-3 my-auto h-7 rounded-lg px-2 text-xs font-semibold text-fg-2 hover:text-lime">
+              {show ? "Hide" : "Show"}
+            </button>
+          </div>
+          <label htmlFor={id("backupCode")} className="mt-4 block text-sm font-semibold">
+            Backup code <span className="font-normal text-fg-3">(if the account has 2-step verification)</span>
+          </label>
+          <input id={id("backupCode")} name={`backupCode-${index}`} maxLength={120} autoComplete="off" spellCheck={false} placeholder="e.g. 1234 5678" className="field mt-2 font-mono" />
+        </>
+      )}
+    </div>
   );
 }
 

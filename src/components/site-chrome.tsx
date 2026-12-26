@@ -4,6 +4,7 @@ import { channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib
 import { getSettings, listPolicies } from "@/lib/data";
 import { paths } from "@/lib/seo";
 import { CartButton } from "./cart";
+import { PhoneMenu } from "./phone-menu";
 import { CurrencyPicker, SupportStatus } from "./prefs";
 import { Icon, Logo } from "./ui";
 
@@ -45,6 +46,7 @@ export async function SiteHeader() {
               Account
             </Link>
           </nav>
+          <PhoneMenu />
         </div>
       </div>
       <header className="sticky top-0 z-40 border-b border-edge bg-night/85 backdrop-blur-xl">
@@ -80,16 +82,6 @@ export async function SiteHeader() {
                 </Link>
               </li>
             ))}
-            <li className="shrink-0 sm:hidden">
-              <Link href={paths.track()} className="block rounded-full px-3.5 py-1.5 font-medium text-fg-2">
-                Track order
-              </Link>
-            </li>
-            <li className="shrink-0 sm:hidden">
-              <Link href={paths.account()} className="block rounded-full px-3.5 py-1.5 font-medium text-fg-2">
-                Account
-              </Link>
-            </li>
           </ul>
         </nav>
       </header>

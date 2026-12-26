@@ -44,8 +44,8 @@ export function resolveRoute(pathname: string, idx: RouteIndex): RouteResolution
   const [section, slug, ...rest] = pathname.split("/").filter(Boolean);
   if (!section || !["category", "policies", "product"].includes(section)) return { kind: "ok" };
   if (!slug) return { kind: "not_found" };
-  // A generated share image (/product/x/opengraph-image) lives under its page; it exists when the page does.
-  const isShareImage = rest.length === 1 && /^(opengraph|twitter)-image/.test(rest[0]);
+  // A generated share image (/product/x/opengraph-image or /share-image) lives under its page; it exists when the page does.
+  const isShareImage = rest.length === 1 && /^(opengraph|twitter|share)-image/.test(rest[0]);
   if (rest.length > 0 && !isShareImage) return { kind: "not_found" };
   const result = check(section, decodeURIComponent(slug), idx) ?? { kind: "ok" };
   return isShareImage && result.kind === "redirect" ? { kind: "redirect", location: `${result.location}/${rest[0]}` } : result;

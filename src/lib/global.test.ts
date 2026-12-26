@@ -77,6 +77,7 @@ describe("routing", () => {
   });
   it("serves share images under existing pages only, following renames", () => {
     expect(resolveRoute("/product/spotify-premium/opengraph-image")).toEqual({ kind: "ok" });
+    expect(resolveRoute("/product/spotify-premium/share-image")).toEqual({ kind: "ok" });
     expect(resolveRoute("/category/music/opengraph-image")).toEqual({ kind: "ok" });
     expect(resolveRoute("/product/nope/opengraph-image")).toEqual({ kind: "not_found" });
     expect(resolveRoute("/product/youtube-premium-music/opengraph-image")).toEqual({ kind: "redirect", location: "/product/youtube-premium/opengraph-image" });
@@ -93,7 +94,7 @@ describe("SEO", () => {
     const ld = productLd(yt, (await getCategory("streaming"))!, { name: "Test" }) as { offers: Record<string, unknown>; image?: string };
     expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: "2.99", highPrice: "22.99", offerCount: 4 });
     expect(ld).not.toHaveProperty("aggregateRating");
-    expect(ld.image).toContain("/product/youtube-premium/opengraph-image");
+    expect(ld.image).toMatch(/\/product\/youtube-premium\/share-image$/);
     expect((ld.offers.offers as unknown[]).length).toBe(4);
   });
 

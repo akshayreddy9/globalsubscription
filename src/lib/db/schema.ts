@@ -15,7 +15,7 @@ import { defaultSettings, NEW_ABOUT_PARAGRAPH, OLD_ABOUT_PARAGRAPH } from "@/lib
  * Bump SCHEMA_VERSION and add a step to `upgrades` when the schema changes.
  */
 
-const SCHEMA_VERSION = 14;
+const SCHEMA_VERSION = 15;
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -185,6 +185,22 @@ const upgrades: Record<number, InStatement[]> = {
     {
       sql: `UPDATE settings SET value = json_set(value, '$.contact.email', ?) WHERE key = 'site' AND json_extract(value, '$.contact.email') LIKE '%@example.com'`,
       args: [site.contact.email],
+    },
+  ],
+  // v15: the payment methods checkout really takes, and the promised 6 hours instead of "in minutes".
+  // Each only where the old default is still in place.
+  15: [
+    {
+      sql: `UPDATE settings SET value = json_set(value, '$.paymentMethods', json(?)) WHERE key = 'site' AND json_extract(value, '$.paymentMethods') = json('["UPI","Visa","Mastercard","PayPal"]')`,
+      args: [JSON.stringify(defaultSettings.paymentMethods)],
+    },
+    {
+      sql: `UPDATE settings SET value = json_set(value, '$.home.heroSubtitle', ?) WHERE key = 'site' AND json_extract(value, '$.home.heroSubtitle') = ?`,
+      args: [defaultSettings.home.heroSubtitle, defaultSettings.home.heroSubtitle.replace("delivery within 6 hours.", "delivery in minutes.")],
+    },
+    {
+      sql: `UPDATE settings SET value = json_set(value, '$.home.seoDescription', ?) WHERE key = 'site' AND json_extract(value, '$.home.seoDescription') = ?`,
+      args: [defaultSettings.home.seoDescription, defaultSettings.home.seoDescription.replace("delivered within 6 hours.", "delivered in minutes.")],
     },
   ],
 };
