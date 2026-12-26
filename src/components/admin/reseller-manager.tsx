@@ -11,6 +11,7 @@ import {
   type ActionResult,
   type ResellerResult,
 } from "@/lib/admin/actions";
+import { dateTimeIn } from "@/lib/admin/time";
 import type { Reseller } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { Card, Money, NumberInput, Select, Text, Toggle } from "./kit";
@@ -397,9 +398,11 @@ export function BalanceForm({ reseller }: { reseller: Reseller }) {
 export function RotateKey({
   reseller,
   endpoint,
+  timeZone,
 }: {
   reseller: Reseller;
   endpoint: string;
+  timeZone: string;
 }) {
   const [result, setResult] = useState<ResellerResult | null>(null);
   const [pending, start] = useTransition();
@@ -423,10 +426,7 @@ export function RotateKey({
           <span className="text-fg-3">
             {" "}
             · last used{" "}
-            {new Date(reseller.lastUsedAt).toLocaleString("en-GB", {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
+            {dateTimeIn(reseller.lastUsedAt, timeZone)}
           </span>
         )}
       </p>

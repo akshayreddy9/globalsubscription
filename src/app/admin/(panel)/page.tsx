@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageTitle } from "@/components/admin/kit";
-import { cryptoStatuses } from "@/lib/db/crypto";
+import { countTopUps, cryptoStatuses } from "@/lib/db/crypto";
 import { dailyOrderTotals, openCounts, orderStats, readOrders, type DayTotal } from "@/lib/db/ops";
 import { readCategories, readPolicies, readProducts, readRedirects, readSettings } from "@/lib/db/repo";
 import { statusInfo } from "@/lib/orders/pricing";
-import { needsPaymentCheck } from "@/lib/payments/crypto";
+import { emailConfigured } from "@/lib/account/email";
+import { demoEnabled } from "@/lib/account/logic";
+import { credentialsEnabled } from "@/lib/credentials";
+import { cryptoEnabled, needsPaymentCheck } from "@/lib/payments/crypto";
 import { Badge } from "@/components/admin/kit";
 import { formatUsd } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function Dashboard() {
-  const [settings, rows, categories, policies, redirects, stats, open, recent, days] = await Promise.all([
-    readSettings(),
+  const settings = await readSettings();
+  const [rows, categories, policies, redirects, stats, open, recent, days, stuckTopUps] = await Promise.all([
     readProducts({ includeInactive: true }),
     readCategories(),
     readPolicies(),
@@ -21,7 +24,8 @@ export default async function Dashboard() {
     orderStats(),
     openCounts(),
     readOrders({ limit: 6 }),
-    dailyOrderTotals(14),
+    dailyOrderTotals(14, settings.supportHours.timeZone),
+    countTopUps(true),
   ]);
   const crypto = await cryptoStatuses(recent.filter((o) => o.channel === "crypto").map((o) => o.id));
   const live = rows.filter((r) => r.active);
@@ -29,7 +33,8 @@ export default async function Dashboard() {
   const outOfStock = plans.filter((x) => !x.plan.inStock);
 
   // Launch readiness: everything the store still needs before it takes real orders.
-  const checks = [
+  // Items without a link are switched on where the site is hosted, not in this panel.
+  const checks: { done: boolean; label: string; hint?: string; href?: string }[] = [
     { done: !settings.previewMode, label: "Turn off preview mode", hint: "The banner says prices are samples until you switch it off.", href: "/admin/settings#identity" },
     { done: !settings.contact.email.endsWith("@example.com"), label: "Set your real support email", href: "/admin/settings#contact" },
     { done: Boolean(settings.contact.whatsapp || settings.contact.telegram || settings.contact.instagram), label: "Add WhatsApp, Telegram or Instagram", hint: "They show as support buttons across the store.", href: "/admin/settings#contact" },
@@ -38,12 +43,17 @@ export default async function Dashboard() {
     { done: policies.length > 0 && policies.every((p) => p.reviewed), label: "Have your policies reviewed", hint: `${policies.filter((p) => !p.reviewed).length} still marked draft (hidden from search).`, href: "/admin/policies" },
     { done: Boolean(settings.reviewsUrl), label: "Link a public review profile", hint: "e.g. Trustpilot — only real reviews.", href: "/admin/settings#links" },
     { done: settings.socials.length > 0, label: "Add social profiles", href: "/admin/settings#links" },
+    { done: emailConfigured(), label: "Set up store emails", hint: "Off: customers get no order emails and no sign-in codes. Add SMTP_HOST, SMTP_USER and SMTP_PASS in Vercel, then redeploy." },
+    { done: cryptoEnabled(), label: "Set up crypto payments", hint: "Off: customers can't pay on the site. Add NOWPAYMENTS_API_KEY and NOWPAYMENTS_IPN_SECRET in Vercel, then redeploy." },
+    { done: credentialsEnabled(), label: "Set up password protection", hint: "Off: checkout can't accept customers' sign-in details. Add CREDENTIALS_KEY in Vercel, then redeploy." },
+    { done: !demoEnabled(), label: "Switch off the demo account", hint: "On: anyone can sign in to one shared demo account. Remove ACCOUNT_DEMO in Vercel, then redeploy." },
   ];
   const doneCount = checks.filter((c) => c.done).length;
   const pct = Math.round((doneCount / checks.length) * 100);
 
+  const unpaid = stats.newCount + stats.awaiting - stats.toCheck;
   const tiles = [
-    { label: "New orders", value: String(stats.newCount), sub: [stats.newCount ? "Not paid yet" : "", stats.toDeliver ? `${stats.toDeliver} paid, to deliver` : "", stats.awaiting ? `${stats.awaiting} awaiting payment` : ""].filter(Boolean).join(" · ") || "Nothing waiting", href: stats.toDeliver && !stats.newCount ? "/admin/orders?status=paid" : "/admin/orders?status=new", accent: stats.newCount + stats.toDeliver ? "from-lime/30" : "from-lime/10" },
+    { label: "Orders waiting for you", value: String(stats.toDeliver + stats.toCheck), sub: [stats.toDeliver ? `${stats.toDeliver} paid, to deliver` : "", stats.toCheck ? `${stats.toCheck} to check` : "", unpaid ? `${unpaid} not paid yet` : ""].filter(Boolean).join(" · ") || "Nothing waiting", href: stats.toDeliver ? "/admin/orders?status=paid" : "/admin/orders", accent: stats.toDeliver + stats.toCheck ? "from-lime/30" : "from-lime/10" },
     { label: "Paid, last 30 days", value: formatUsd(stats.paid30Cents), sub: `${stats.orders30} orders · ${stats.delivered} delivered all-time`, href: "/admin/orders", accent: "from-good/20" },
     { label: "Needs a reply", value: String(open.pendingReviews + open.openRequests), sub: `${open.pendingReviews} reviews · ${open.openRequests} requests`, href: open.pendingReviews ? "/admin/reviews" : "/admin/requests", accent: open.pendingReviews + open.openRequests ? "from-coral/30" : "from-sky/15" },
     { label: "Live products", value: String(live.length), sub: `${outOfStock.length} plan(s) out of stock · ${categories.length} categories · ${Object.keys(redirects).length} redirects`, href: "/admin/products", accent: "from-[#b48cff]/25" },
@@ -66,6 +76,15 @@ export default async function Dashboard() {
           </>
         }
       />
+
+      {stuckTopUps > 0 && (
+        <Link href="/admin/resellers" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-coral/35 bg-coral/[0.06] px-5 py-4 text-sm transition hover:border-coral/60">
+          <span>
+            <strong className="font-semibold">{stuckTopUps === 1 ? "1 balance payment needs" : `${stuckTopUps} balance payments need`} you.</strong> <span className="text-fg-2">Money arrived but wasn&apos;t added to the customer&apos;s balance.</span>
+          </span>
+          <span className="font-semibold text-coral">Check →</span>
+        </Link>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {tiles.map((s) => (
@@ -129,7 +148,7 @@ export default async function Dashboard() {
           <ul className="mt-5 grid gap-1.5">
             {checks.map((c) => (
               <li key={c.label}>
-                <Link href={c.href} className="group flex items-start gap-3 rounded-xl px-3 py-2.5 transition hover:bg-white/[0.04]">
+                <CheckRow href={c.href}>
                   <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${c.done ? "bg-good/15 text-good" : "border border-white/15"}`}>
                     {c.done && (
                       <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden>
@@ -141,8 +160,8 @@ export default async function Dashboard() {
                     <span className={`text-sm font-semibold ${c.done ? "text-fg-3 line-through decoration-fg-3/40" : "text-fg"}`}>{c.label}</span>
                     {!c.done && c.hint && <span className="text-xs text-fg-3">{c.hint}</span>}
                   </span>
-                  {!c.done && <span className="text-xs font-semibold text-lime opacity-0 transition group-hover:opacity-100">Fix →</span>}
-                </Link>
+                  {!c.done && c.href && <span className="text-xs font-semibold text-lime opacity-0 transition group-hover:opacity-100">Fix →</span>}
+                </CheckRow>
               </li>
             ))}
           </ul>
@@ -180,6 +199,17 @@ export default async function Dashboard() {
         </section>
       </div>
     </>
+  );
+}
+
+function CheckRow({ href, children }: { href?: string; children: React.ReactNode }) {
+  const cls = "group flex items-start gap-3 rounded-xl px-3 py-2.5";
+  return href ? (
+    <Link href={href} className={`${cls} transition hover:bg-white/[0.04]`}>
+      {children}
+    </Link>
+  ) : (
+    <div className={cls}>{children}</div>
   );
 }
 

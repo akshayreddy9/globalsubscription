@@ -10,7 +10,7 @@ import type { Product } from "./types";
 export const slugSchema = z
   .string()
   .trim()
-  .min(2, "At least 2 characters")
+  .min(2, "Enter a web address (2 characters or more)")
   .max(80)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers and single hyphens only (e.g. spotify-premium)");
 
@@ -121,16 +121,6 @@ export function assignPlanIds(slug: string, plans: { id?: string; label: string;
     used.add(id);
     return id;
   });
-}
-
-/** Formats zod issues as { "plans": "message", ... } for form display. */
-export function issuesToErrors(error: z.ZodError): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.length ? String(issue.path[0]) : "_";
-    out[key] ??= issue.message;
-  }
-  return out;
 }
 
 /** Turns validated form input into a stored product (keeps ids so carts and links keep working). */

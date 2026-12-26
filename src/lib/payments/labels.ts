@@ -10,6 +10,7 @@ export const cryptoStatusLabel: Record<string, string> = {
   partially_paid: "Paid only in part",
   redeposit: "Second payment received — we're checking the total",
   finished: "Paid",
+  handled: "Checked by the team",
   failed: "Failed",
   expired: "Expired — not paid in time",
   refunded: "Refunded",

@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import type { Coupon, OrderStatus, PricedLine } from "@/lib/orders/pricing";
+import { dayIn } from "@/lib/admin/time";
 import { all, batch, one, run } from "./client";
 
 /*
@@ -108,7 +109,7 @@ export async function readOrder(id: string): Promise<Order | undefined> {
   return r ? toOrder(r) : undefined;
 }
 
-export async function readOrders(opts: { status?: string; q?: string; limit?: number } = {}): Promise<Order[]> {
+function orderFilter(opts: { status?: string; q?: string }): { where: string; args: string[] } {
   const where: string[] = [];
   const args: string[] = [];
   if (opts.status) {
@@ -120,33 +121,55 @@ export async function readOrders(opts: { status?: string; q?: string; limit?: nu
     const like = `%${opts.q}%`;
     args.push(like, like, like, like);
   }
-  const rows = await all<OrderRow>(`SELECT * FROM orders ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at DESC LIMIT ${Math.min(500, opts.limit ?? 200)}`, args);
+  return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", args };
+}
+
+export async function readOrders(opts: { status?: string; q?: string; limit?: number; offset?: number } = {}): Promise<Order[]> {
+  const { where, args } = orderFilter(opts);
+  const rows = await all<OrderRow>(`SELECT * FROM orders ${where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, [...args, opts.limit ?? 200, opts.offset ?? 0]);
   return rows.map(toOrder);
 }
 
+export async function countOrders(opts: { status?: string; q?: string } = {}): Promise<number> {
+  const { where, args } = orderFilter(opts);
+  return Number((await one<{ n: number }>(`SELECT COUNT(*) AS n FROM orders ${where}`, args))?.n ?? 0);
+}
+
+/**
+ * Changes only the fields given. A note saved while a payment notification marks the order paid
+ * must not write the old status back.
+ */
 export async function updateOrder(id: string, patch: { status?: OrderStatus; adminNote?: string; delivery?: string | null }): Promise<Order | undefined> {
-  const order = await readOrder(id);
-  if (!order) return undefined;
   const t = now();
-  const status = patch.status ?? order.status;
-  const delivered = status === "delivered";
-  // The review link is created the first time an order is delivered, and kept afterwards.
-  const token = order.reviewToken ?? (delivered ? crypto.randomUUID().replace(/-/g, "") : null);
-  await run("UPDATE orders SET status = ?, admin_note = ?, delivery = ?, updated_at = ?, delivered_at = ?, review_token = ? WHERE id = ?", [
-    status,
-    patch.adminNote ?? order.adminNote,
-    patch.delivery !== undefined ? patch.delivery : order.delivery,
-    t,
-    delivered ? (order.deliveredAt ?? t) : order.deliveredAt,
-    token,
-    id,
-  ]);
+  const sets = ["updated_at = ?"];
+  const args: (string | null)[] = [t];
+  if (patch.adminNote !== undefined) {
+    sets.push("admin_note = ?");
+    args.push(patch.adminNote);
+  }
+  if (patch.delivery !== undefined) {
+    sets.push("delivery = ?");
+    args.push(patch.delivery);
+  }
+  if (patch.status) {
+    sets.push("status = ?");
+    args.push(patch.status);
+    if (patch.status === "delivered") {
+      // The review link is created the first time an order is delivered, and kept afterwards.
+      sets.push("delivered_at = COALESCE(delivered_at, ?)", "review_token = COALESCE(review_token, ?)");
+      args.push(t, crypto.randomUUID().replace(/-/g, ""));
+    }
+  }
+  const res = await run(`UPDATE orders SET ${sets.join(", ")} WHERE id = ?`, [...args, id]);
+  if (!res.changes) return undefined;
+  const stopped = patch.status === "cancelled" || patch.status === "refunded";
   // The customer's sign-in details are only needed until the order is done.
-  if (status === "delivered" || status === "cancelled" || status === "refunded") await run("DELETE FROM order_credentials WHERE order_id = ?", [id]);
+  if (stopped || patch.status === "delivered") await run("DELETE FROM order_credentials WHERE order_id = ?", [id]);
+  if (stopped) await run("DELETE FROM order_logins WHERE order_id = ?", [id]);
   return readOrder(id);
 }
 
-export async function orderStats(): Promise<{ newCount: number; awaiting: number; toDeliver: number; paid30Cents: number; orders30: number; delivered: number }> {
+export async function orderStats(): Promise<{ newCount: number; awaiting: number; toDeliver: number; toCheck: number; paid30Cents: number; orders30: number; delivered: number }> {
   await connection(); // depends on the current time, so always computed per request
   const since = new Date(Date.now() - 30 * 86400_000).toISOString();
   const r = await one<Record<string, number>>(
@@ -156,39 +179,42 @@ export async function orderStats(): Promise<{ newCount: number; awaiting: number
        SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS to_deliver,
        SUM(CASE WHEN status IN ('paid','delivered') AND created_at >= ? THEN total_cents ELSE 0 END) AS paid30,
        SUM(CASE WHEN status IN ('paid','delivered') AND created_at >= ? THEN 1 ELSE 0 END) AS orders30,
-       SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered
+       SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered,
+       (SELECT COUNT(*) FROM orders o JOIN crypto_payments c ON c.kind = 'order' AND c.order_id = o.id
+         WHERE o.status IN ('new','awaiting_payment') AND c.status IN ('partially_paid','mismatch','redeposit')) AS to_check
      FROM orders`,
     [since, since],
   );
-  return { newCount: Number(r?.new_count ?? 0), awaiting: Number(r?.awaiting ?? 0), toDeliver: Number(r?.to_deliver ?? 0), paid30Cents: Number(r?.paid30 ?? 0), orders30: Number(r?.orders30 ?? 0), delivered: Number(r?.delivered ?? 0) };
+  return { newCount: Number(r?.new_count ?? 0), awaiting: Number(r?.awaiting ?? 0), toDeliver: Number(r?.to_deliver ?? 0), toCheck: Number(r?.to_check ?? 0), paid30Cents: Number(r?.paid30 ?? 0), orders30: Number(r?.orders30 ?? 0), delivered: Number(r?.delivered ?? 0) };
 }
 
 export interface DayTotal {
-  /** UTC date, YYYY-MM-DD. */
+  /** Date in the store's time zone, YYYY-MM-DD. */
   date: string;
   orders: number;
   paidCents: number;
 }
 
-/** Orders placed per UTC day (all statuses except cancelled) and paid revenue, oldest first. */
-export async function dailyOrderTotals(days = 14): Promise<DayTotal[]> {
+/** Orders placed per day (all statuses except cancelled) and paid revenue, oldest first, with days starting at midnight in `timeZone`. */
+export async function dailyOrderTotals(days: number, timeZone: string): Promise<DayTotal[]> {
   await connection();
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
-  start.setUTCDate(start.getUTCDate() - (days - 1));
-  const rows = await all<{ day: string; orders: number; paid: number }>(
-    `SELECT substr(created_at, 1, 10) AS day,
-       SUM(CASE WHEN status != 'cancelled' THEN 1 ELSE 0 END) AS orders,
-       SUM(CASE WHEN status IN ('paid','delivered') THEN total_cents ELSE 0 END) AS paid
-     FROM orders WHERE created_at >= ? GROUP BY day`,
-    [start.toISOString()],
-  );
-  const byDay = new Map(rows.map((r) => [r.day, r]));
-  return Array.from({ length: days }, (_, i) => {
-    const d = new Date(start.getTime() + i * 86400_000).toISOString().slice(0, 10);
-    const r = byDay.get(d);
-    return { date: d, orders: Number(r?.orders ?? 0), paidCents: Number(r?.paid ?? 0) };
-  });
+  const at = new Date();
+  const since = new Date(at.getTime() - (days + 1) * 86400_000).toISOString();
+  const rows = await all<{ created_at: string; status: string; total_cents: number }>("SELECT created_at, status, total_cents FROM orders WHERE created_at >= ?", [since]);
+  return totalsByDay(rows.map((r) => ({ createdAt: String(r.created_at), status: String(r.status), totalCents: Number(r.total_cents) })), days, timeZone, at);
+}
+
+export function totalsByDay(orders: { createdAt: string; status: string; totalCents: number }[], days: number, timeZone: string, at: Date): DayTotal[] {
+  const today = Date.parse(`${dayIn(at, timeZone)}T00:00:00Z`);
+  const totals = Array.from({ length: days }, (_, i) => ({ date: new Date(today - (days - 1 - i) * 86400_000).toISOString().slice(0, 10), orders: 0, paidCents: 0 }));
+  const byDate = new Map(totals.map((d) => [d.date, d]));
+  for (const o of orders) {
+    const d = byDate.get(dayIn(new Date(o.createdAt), timeZone));
+    if (!d) continue;
+    if (o.status !== "cancelled") d.orders += 1;
+    if (o.status === "paid" || o.status === "delivered") d.paidCents += o.totalCents;
+  }
+  return totals;
 }
 
 /** Paid or delivered orders per product in the last `days` days (for honest "ordered N times" counters). */
@@ -293,8 +319,8 @@ export interface StoreRequest {
 }
 
 export async function insertRequest(r: Omit<StoreRequest, "id" | "createdAt" | "status">): Promise<void> {
-  // A repeat restock alert from the same contact for the same product is ignored.
-  if (r.kind === "restock" && (await one("SELECT id FROM requests WHERE kind = 'restock' AND product_slug = ? AND contact = ? AND status = 'open'", [r.productSlug, r.contact]))) return;
+  // A repeat restock alert from the same contact for the same plan is ignored.
+  if (r.kind === "restock" && (await one("SELECT id FROM requests WHERE kind = 'restock' AND product_slug = ? AND product = ? AND contact = ? AND status = 'open'", [r.productSlug, r.product, r.contact]))) return;
   await run("INSERT INTO requests (created_at, kind, product, product_slug, contact, country, note) VALUES (?, ?, ?, ?, ?, ?, ?)", [now(), r.kind, r.product, r.productSlug, r.contact, r.country, r.note]);
 }
 
@@ -327,9 +353,9 @@ export async function setRequestStatus(id: number, status: RequestStatus): Promi
   await run("UPDATE requests SET status = ? WHERE id = ?", [status, id]);
 }
 
-/** Marks every open restock alert for a product as done (after the team has messaged them). */
-export async function closeRestockAlerts(productSlug: string): Promise<number> {
-  return (await run("UPDATE requests SET status = 'done' WHERE kind = 'restock' AND product_slug = ? AND status = 'open'", [productSlug])).changes;
+/** Marks the open restock alerts for one plan as done (after the team has messaged them). `product` is "Product — plan", as saved. */
+export async function closeRestockAlerts(product: string): Promise<number> {
+  return (await run("UPDATE requests SET status = 'done' WHERE kind = 'restock' AND product = ? AND status = 'open'", [product])).changes;
 }
 
 export async function deleteRequest(id: number): Promise<void> {
@@ -357,10 +383,6 @@ export async function readCoupon(code: string): Promise<Coupon | undefined> {
   return r ? toCoupon(r) : undefined;
 }
 
-export async function readCoupons(): Promise<Coupon[]> {
-  return (await all<Record<string, unknown>>("SELECT * FROM coupons ORDER BY created_at DESC")).map(toCoupon);
-}
-
 export async function writeCoupon(c: Omit<Coupon, "uses">, previousCode?: string): Promise<void> {
   const statements = [];
   if (previousCode && previousCode !== c.code) statements.push({ sql: "UPDATE coupons SET code = ? WHERE code = ?", args: [c.code, previousCode] });
@@ -370,10 +392,6 @@ export async function writeCoupon(c: Omit<Coupon, "uses">, previousCode?: string
     args: [c.code, c.kind, c.value, c.active ? 1 : 0, c.minCents, c.maxUses, c.expiresAt, c.note, now()],
   });
   await batch(statements);
-}
-
-export async function deleteCoupon(code: string): Promise<void> {
-  await run("DELETE FROM coupons WHERE code = ?", [code]);
 }
 
 export async function openCounts(): Promise<{ pendingReviews: number; openRequests: number; restockByProduct: Record<string, number> }> {

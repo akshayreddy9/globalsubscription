@@ -6,7 +6,7 @@ import { Card } from "./kit";
 
 const inputCls = "w-full rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 font-mono text-sm focus:border-lime/70 focus:outline-none";
 
-export function RedirectsManager({ redirects, products }: { redirects: Record<string, string>; products: { slug: string; title: string }[] }) {
+export function RedirectsManager({ redirects, pages, products }: { redirects: Record<string, string>; pages: { from: string; to: string }[]; products: { slug: string; title: string }[] }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState(products[0]?.slug ?? "");
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -71,6 +71,20 @@ export function RedirectsManager({ redirects, products }: { redirects: Record<st
           </ul>
         )}
       </Card>
+
+      {pages.length > 0 && (
+        <Card title={`Categories and policies (${pages.length})`} description="Added automatically when you rename a category or a policy.">
+          <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.06]">
+            {pages.map((p) => (
+              <li key={p.from} className="flex flex-wrap items-center gap-3 bg-black/20 px-4 py-3 font-mono text-[13px]">
+                <span className="text-fg-3 line-through decoration-fg-3/40">{p.from}</span>
+                <span className="text-fg-3">→</span>
+                <span className="flex-1 text-fg">{p.to}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </div>
   );
 }

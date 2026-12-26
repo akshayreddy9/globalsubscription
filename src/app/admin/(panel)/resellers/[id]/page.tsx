@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, PageTitle } from "@/components/admin/kit";
 import { BalanceForm, ResellerEditor, RotateKey } from "@/components/admin/reseller-manager";
+import { TopUps } from "@/components/admin/top-ups";
+import { dateIn, dateTimeIn } from "@/lib/admin/time";
+import { readTopUps } from "@/lib/db/crypto";
+import { readSettings } from "@/lib/db/repo";
 import { ownerEmail, readLedger, readReseller, recentApiOrders } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo } from "@/lib/orders/pricing";
@@ -12,14 +16,14 @@ export const metadata: Metadata = { title: "Reseller" };
 
 const kindLabel = { topup: "Payment received", adjust: "Correction", order: "API order", refund: "Order refund" } as const;
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-
 export default async function ResellerPage({ params }: PageProps<"/admin/resellers/[id]">) {
   const { id: raw } = await params;
   const id = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN;
   const reseller = Number.isFinite(id) ? await readReseller(id) : undefined;
   if (!reseller) notFound();
-  const [ledger, orders, owner] = await Promise.all([readLedger(reseller.id), recentApiOrders(reseller.id), ownerEmail(reseller.id)]);
+  const [ledger, orders, owner, topUps, settings] = await Promise.all([readLedger(reseller.id), recentApiOrders(reseller.id), ownerEmail(reseller.id), readTopUps({ resellerId: reseller.id, limit: 50 }), readSettings()]);
+  const { timeZone } = settings.supportHours;
+  const when = (iso: string) => dateTimeIn(iso, timeZone);
   const endpoint = absoluteUrl("/api/v2");
 
   return (
@@ -31,14 +35,19 @@ export default async function ResellerPage({ params }: PageProps<"/admin/reselle
       </p>
       <PageTitle
         title={reseller.name}
-        description={`Since ${new Date(reseller.createdAt).toLocaleDateString("en-GB", { dateStyle: "medium" })} · ${reseller.orders} API orders · ${reseller.discountPct}% off your prices (API orders)${owner ? ` · customer account: ${owner}` : ""}`}
+        description={`Since ${dateIn(reseller.createdAt, timeZone)} · ${reseller.orders} API orders · ${reseller.discountPct}% off your prices (API orders)${owner ? ` · customer account: ${owner}` : ""}`}
         actions={reseller.active ? <Badge tone="good">API access on</Badge> : <Badge tone="bad">API access paused</Badge>}
       />
 
       <div className="grid gap-6">
+        {topUps.length > 0 && (
+          <Card title="Crypto payments into this balance" description="Newest first. Full payments are added automatically; the ones marked in orange need you.">
+            <TopUps topUps={topUps} timeZone={timeZone} />
+          </Card>
+        )}
         <BalanceForm reseller={reseller} />
         <ResellerEditor reseller={reseller} />
-        <RotateKey reseller={reseller} endpoint={endpoint} />
+        <RotateKey reseller={reseller} endpoint={endpoint} timeZone={timeZone} />
 
         <Card title="API orders" description="Deliver these from the order page: add the activation details there and mark it delivered — the reseller's panel picks up “Completed” and the details automatically.">
           {orders.length === 0 ? (

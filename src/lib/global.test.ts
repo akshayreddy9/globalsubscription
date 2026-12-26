@@ -16,6 +16,7 @@ const index: RouteIndex = {
   categories: new Set(categories.map((c) => c.slug)),
   policies: new Set(policies.map((p) => p.slug)),
   redirects: productSlugRedirects,
+  pageRedirects: { category: { "old-music": categories[0].slug, gone: "no-such-category" }, policies: { "old-refunds": policies[0].slug } },
 };
 const resolveRoute = (path: string) => resolve(path, index);
 
@@ -67,6 +68,12 @@ describe("routing", () => {
   });
   it("404s unknown slugs and deep paths", () => {
     for (const p of ["/category/nope", "/product/nope", "/policies/nope", "/product/spotify-premium/extra", "/product"]) expect(resolveRoute(p)).toEqual({ kind: "not_found" });
+  });
+  it("sends renamed categories and policies to their new address, but only if it exists", () => {
+    expect(resolveRoute("/category/old-music")).toEqual({ kind: "redirect", location: `/category/${categories[0].slug}` });
+    expect(resolveRoute("/policies/old-refunds")).toEqual({ kind: "redirect", location: `/policies/${policies[0].slug}` });
+    expect(resolveRoute("/category/gone")).toEqual({ kind: "not_found" });
+    expect(resolveRoute("/category/constructor")).toEqual({ kind: "not_found" });
   });
   it("serves share images under existing pages only, following renames", () => {
     expect(resolveRoute("/product/spotify-premium/opengraph-image")).toEqual({ kind: "ok" });

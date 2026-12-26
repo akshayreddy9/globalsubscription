@@ -26,7 +26,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
           </>
         }
       />
-      {sp.created && <p className="mb-5 rounded-xl border border-good/30 bg-good/10 px-4 py-3 text-sm text-good">Product created. Switch on “Live” and save when you&apos;re ready to sell it.</p>}
+      {sp.created && <p className="mb-5 rounded-xl border border-good/30 bg-good/10 px-4 py-3 text-sm text-good">{row.active ? "Product created. It is live on the store." : "Product created. It is hidden: switch on “Live” and save when you're ready to sell it."}</p>}
       <ProductForm key={row.product.id} initial={toDraft(row.product, row.active)} categories={categories} allProducts={rows.map((r) => ({ slug: r.product.slug, title: r.product.title }))} isNew={false} />
     </>
   );

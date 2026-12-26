@@ -104,7 +104,7 @@ export function ProductForm({ initial, categories, allProducts, isNew }: { initi
                   <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-fg-3">months</span>
                 </div>
                 <Money compact label="Price" value={pl.priceCents || undefined} onChange={(c) => update({ ...pl, priceCents: c ?? 0 })} />
-                <Toggle size="sm" checked={pl.inStock} onChange={(v) => update({ ...pl, inStock: v })} label={pl.inStock ? "In stock" : "Out"} />
+                <Toggle size="sm" name={`${pl.label || "This plan"} is in stock`} checked={pl.inStock} onChange={(v) => update({ ...pl, inStock: v })} label={pl.inStock ? "In stock" : "Out"} />
                 {pl.months && pl.priceCents > 0 && pl.months > 1 && <p className="text-xs text-fg-3 sm:col-span-4">{formatUsd(Math.round(pl.priceCents / pl.months))}/month</p>}
               </div>
             )}
@@ -130,14 +130,14 @@ export function ProductForm({ initial, categories, allProducts, isNew }: { initi
 
         <Card title="How it works">
           <div className="grid gap-6 lg:grid-cols-2">
-            <Field label="What you need">
+            <Field label="What you need" error={errors.requirements}>
               <LinesEditor value={d.requirements} onChange={(v) => set("requirements", v)} addLabel="Add requirement" />
             </Field>
-            <Field label="Activation steps">
+            <Field label="Activation steps" error={errors.steps}>
               <LinesEditor value={d.steps} onChange={(v) => set("steps", v)} addLabel="Add step" />
             </Field>
           </div>
-          <Field label="Good to know">
+          <Field label="Good to know" error={errors.goodToKnow}>
             <LinesEditor value={d.goodToKnow} onChange={(v) => set("goodToKnow", v)} addLabel="Add note" />
           </Field>
           <Area label="Warranty" value={d.warranty} onChange={(v) => set("warranty", v)} rows={3} max={800} error={errors.warranty} />

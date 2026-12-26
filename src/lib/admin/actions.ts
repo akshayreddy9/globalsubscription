@@ -4,19 +4,22 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Category } from "@/lib/catalog/types";
-import { categorySchema, contentSchema, issuesToErrors, policySchema, productSchema, slugSchema, toProduct } from "@/lib/catalog/schema";
+import { categorySchema, contentSchema, policySchema, productSchema, slugSchema, toProduct } from "@/lib/catalog/schema";
 import * as ops from "@/lib/db/ops";
 import * as repo from "@/lib/db/repo";
 import * as resellers from "@/lib/db/resellers";
 import { MAX_DISCOUNT_PCT, refundsReseller } from "@/lib/reseller/logic";
 import { formatUsd } from "@/lib/money";
-import { isOrderStatus, statusInfo, type OrderStatus } from "@/lib/orders/pricing";
+import { isOrderStatus, statusInfo } from "@/lib/orders/pricing";
 import { clearRouteIndex } from "@/lib/route-index";
 import { siteSettingsSchema } from "@/lib/settings/schema";
 import { TAGS } from "@/lib/tags";
 import { requireAdmin, signIn, signOut } from "./auth";
-import { unseal, type SignInDetails } from "@/lib/credentials";
-import { deleteSignIn, markSignInViewed, readSealedSignIn } from "@/lib/db/credentials";
+import { checkForm, FIELD_NAMES } from "./check";
+import { isTimeZone } from "./time";
+import { credentialsEnabled, sealText, unseal, unsealText, type SignInDetails } from "@/lib/credentials";
+import { deleteLogin, deleteSignIn, markSignInViewed, readSealedLogin, readSealedSignIn, saveSealedLogin } from "@/lib/db/credentials";
+import { closeStuckTopUp } from "@/lib/db/crypto";
 
 /*
  * Every admin write. Each action re-checks the session, validates its input with zod, writes
@@ -27,6 +30,8 @@ import { deleteSignIn, markSignInViewed, readSealedSignIn } from "@/lib/db/crede
 export type ActionResult = { ok: true; message?: string; id?: string } | { ok: false; errors: Record<string, string> };
 
 const fail = (message: string, field = "_"): ActionResult => ({ ok: false, errors: { [field]: message } });
+
+const moved = (from: string | null, to: string, section: string) => (from && from !== to ? `Saved. The old address /${section}/${from} now redirects here.` : undefined);
 
 function expire(...tags: (keyof typeof TAGS)[]) {
   for (const t of tags) updateTag(TAGS[t]);
@@ -54,8 +59,8 @@ export async function logoutAction(): Promise<void> {
 
 export async function saveProductAction(input: unknown, existingId: string | null): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = productSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const parsed = checkForm(productSchema, input, FIELD_NAMES.product);
+  if (!parsed.ok) return parsed;
   const data = parsed.data;
 
   const categories = await repo.readCategories();
@@ -104,14 +109,14 @@ export async function reorderAction(table: "products" | "categories" | "policies
 
 export async function saveCategoryAction(input: unknown, previousSlug: string | null): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = categorySchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const parsed = checkForm(categorySchema, input, FIELD_NAMES.category);
+  if (!parsed.ok) return parsed;
   const category: Category = parsed.data;
   const existing = await repo.readCategories();
   if (category.slug !== previousSlug && existing.some((c) => c.slug === category.slug)) return fail("Another category already uses this URL.", "slug");
   await repo.writeCategory(category, previousSlug ?? undefined);
   expire("catalog");
-  return { ok: true, id: category.slug, message: "Category saved." };
+  return { ok: true, id: category.slug, message: moved(previousSlug, category.slug, "category") ?? "Category saved." };
 }
 
 export async function deleteCategoryAction(slug: string): Promise<ActionResult> {
@@ -126,13 +131,11 @@ export async function deleteCategoryAction(slug: string): Promise<ActionResult> 
 
 export async function saveSettingsAction(input: unknown): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = siteSettingsSchema.safeParse(input);
-  if (!parsed.success) {
-    // Settings fields are nested, so report "contact.email" rather than just "contact".
-    const errors: Record<string, string> = {};
-    for (const i of parsed.error.issues) errors[i.path.join(".") || "_"] ??= i.message;
-    return { ok: false, errors };
-  }
+  // Settings fields are nested, so errors are keyed "contact.email" rather than just "contact".
+  const parsed = checkForm(siteSettingsSchema, input, FIELD_NAMES.settings, true);
+  if (!parsed.ok) return parsed;
+  // Checked here, not in the schema: a zone saved earlier must never make all settings unreadable.
+  if (!isTimeZone(parsed.data.supportHours.timeZone)) return fail("Pick a time zone from the list, e.g. Asia/Kolkata.", "supportHours.timeZone");
   await repo.writeSettings(parsed.data);
   expire("settings");
   return { ok: true, message: "Settings saved — live on the store." };
@@ -140,8 +143,8 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
 
 export async function saveContentAction(input: unknown): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = contentSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const parsed = checkForm(contentSchema, input, FIELD_NAMES.content);
+  if (!parsed.ok) return parsed;
   await repo.writeContent(parsed.data);
   expire("content");
   return { ok: true, message: "Content saved." };
@@ -151,13 +154,13 @@ export async function saveContentAction(input: unknown): Promise<ActionResult> {
 
 export async function savePolicyAction(input: unknown, previousSlug: string | null): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = policySchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const parsed = checkForm(policySchema, input, FIELD_NAMES.policy);
+  if (!parsed.ok) return parsed;
   const existing = await repo.readPolicies();
   if (parsed.data.slug !== previousSlug && existing.some((p) => p.slug === parsed.data.slug)) return fail("Another policy already uses this URL.", "slug");
   await repo.writePolicy({ ...parsed.data, updated: new Date().toISOString().slice(0, 10) }, previousSlug ?? undefined);
   expire("content");
-  return { ok: true, id: parsed.data.slug, message: "Policy saved." };
+  return { ok: true, id: parsed.data.slug, message: moved(previousSlug, parsed.data.slug, "policies") ?? "Policy saved." };
 }
 
 export async function deletePolicyAction(slug: string): Promise<ActionResult> {
@@ -195,22 +198,82 @@ export async function deleteRedirectAction(from: string): Promise<ActionResult> 
 
 export async function updateOrderAction(id: string, patch: { status?: string; adminNote?: string; delivery?: string }): Promise<ActionResult> {
   await requireAdmin();
-  if (patch.status !== undefined && !isOrderStatus(patch.status)) return fail("Unknown status.");
+  const { status } = patch;
+  if (status !== undefined && !isOrderStatus(status)) return fail("Unknown status.");
   if (patch.adminNote !== undefined && patch.adminNote.length > 2000) return fail("Note is too long.", "adminNote");
   if (patch.delivery !== undefined && patch.delivery.length > 2000) return fail("Delivery details are too long.", "delivery");
-  const order = await ops.updateOrder(String(id), {
-    status: patch.status as OrderStatus | undefined,
+  const orderId = String(id);
+
+  // Money that went back to the balance when the order was cancelled is taken again before the
+  // order counts as paid, so it can't be handed over for free.
+  let charged = 0;
+  if (status === "paid" || status === "delivered") {
+    const again = await resellers.chargeBalanceAgain(orderId);
+    if (!again.ok) return fail(`${formatUsd(again.cents)} went back to the customer's balance when this order was stopped, and their balance no longer covers it. Add the money to their balance first.`);
+    charged = again.cents;
+  }
+  const order = await ops.updateOrder(orderId, {
+    status,
     adminNote: patch.adminNote,
     delivery: patch.delivery === undefined ? undefined : patch.delivery.trim() || null,
   });
   if (!order) return fail("This order no longer exists.");
   // A cancelled or refunded order paid from a balance (API or website) is credited back, once.
-  const refunded = refundsReseller(order.status) ? await resellers.refundToBalance(order.id) : 0;
+  const refunded = status && refundsReseller(status) ? await resellers.refundToBalance(order.id) : 0;
   // Paid/delivered orders feed the product page counters.
   updateTag(TAGS.orders);
   refresh();
-  const message = patch.status ? `Marked as ${statusInfo[order.status].label.toLowerCase()}.` : patch.delivery !== undefined ? "Delivery details saved." : "Note saved.";
+  const message = status ? `Marked as ${statusInfo[status].label.toLowerCase()}.` : patch.delivery !== undefined ? "Delivery details saved." : "Note saved.";
+  if (charged) return { ok: true, message: `${message} ${formatUsd(charged)} taken from the customer's balance again.` };
   return { ok: true, message: refunded ? `${message} ${formatUsd(refunded)} returned to the customer's balance.` : message };
+}
+
+/* ---------- Logins of new ready accounts (encrypted; see lib/credentials.ts) ---------- */
+
+/** Saves the login the customer will see on their order page once the order is delivered. */
+export async function saveLoginAction(orderId: string, text: string, deliver: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  if (!credentialsEnabled()) return fail("Password protection isn't set up (CREDENTIALS_KEY), so the login can't be stored safely.");
+  const login = String(text).trim();
+  if (login.length < 3) return fail("Enter the login first.");
+  if (login.length > 2000) return fail("The login details are too long.");
+  const order = await ops.readOrder(String(orderId));
+  if (!order) return fail("This order no longer exists.");
+  if (refundsReseller(order.status)) return fail("This order was stopped. Reopen it before adding a login.");
+  await saveSealedLogin(order.id, sealText(login));
+  if (deliver) return updateOrderAction(order.id, { status: "delivered" });
+  refresh();
+  return { ok: true, message: order.status === "delivered" ? "Login saved. The customer can see it on their order page now." : "Login saved. The customer can see it once the order is delivered." };
+}
+
+export async function showLoginAction(orderId: string): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  await requireAdmin();
+  const row = await readSealedLogin(String(orderId));
+  if (!row) return { ok: false, error: "No login is stored for this order (already deleted)." };
+  try {
+    return { ok: true, text: unsealText(row.sealed) };
+  } catch {
+    return { ok: false, error: "This login can't be decrypted: the encryption key has changed. Save it again." };
+  }
+}
+
+export async function deleteLoginAction(orderId: string): Promise<ActionResult> {
+  await requireAdmin();
+  await deleteLogin(String(orderId));
+  refresh();
+  return { ok: true, message: "Login deleted." };
+}
+
+/* ---------- Stuck crypto top-ups ---------- */
+
+/** Settles a top-up that wasn't added by itself, after checking it in NOWPayments. 0 adds nothing. */
+export async function closeTopUpAction(ref: string, cents: number): Promise<ActionResult> {
+  await requireAdmin();
+  if (!Number.isInteger(cents) || cents < 0 || cents > 10_000_000) return fail("Enter an amount up to $100,000.");
+  const done = await closeStuckTopUp(String(ref), cents);
+  if (!done.ok) return fail("This payment is no longer waiting. Refresh the page.");
+  refresh();
+  return { ok: true, message: done.balanceCents === null ? "Closed. Nothing was added." : `${formatUsd(cents)} added. Their balance is now ${formatUsd(done.balanceCents)}.` };
 }
 
 /* ---------- Resellers ---------- */
@@ -227,8 +290,8 @@ export type ResellerResult = ActionResult | { ok: true; message: string; id: str
 
 export async function createResellerAction(input: unknown): Promise<ResellerResult> {
   await requireAdmin();
-  const parsed = resellerSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const parsed = checkForm(resellerSchema, input, FIELD_NAMES.reseller);
+  if (!parsed.ok) return parsed;
   const { id, key } = await resellers.createReseller({ name: parsed.data.name, contact: parsed.data.contact, note: parsed.data.note || null, discountPct: parsed.data.discountPct });
   refresh();
   return { ok: true, message: "Reseller created. Copy the API key now — it won't be shown again.", id: String(id), key };
@@ -236,8 +299,8 @@ export async function createResellerAction(input: unknown): Promise<ResellerResu
 
 export async function updateResellerAction(id: number, input: unknown): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = resellerSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const parsed = checkForm(resellerSchema, input, FIELD_NAMES.reseller);
+  if (!parsed.ok) return parsed;
   const ok = await resellers.updateReseller(Number(id), { name: parsed.data.name, contact: parsed.data.contact, note: parsed.data.note || null, discountPct: parsed.data.discountPct, active: parsed.data.active ?? true });
   if (!ok) return fail("This reseller no longer exists.");
   refresh();
@@ -260,8 +323,8 @@ const balanceSchema = z.object({
 
 export async function adjustResellerBalanceAction(id: number, input: unknown): Promise<ActionResult> {
   await requireAdmin();
-  const parsed = balanceSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
+  const parsed = checkForm(balanceSchema, input, FIELD_NAMES.reseller);
+  if (!parsed.ok) return parsed;
   const res = await resellers.adjustBalance(Number(id), parsed.data.amountCents, parsed.data.kind, parsed.data.note || null);
   if (!res.ok) return fail(res.error, "amountCents");
   refresh();
@@ -298,9 +361,9 @@ export async function setRequestStatusAction(id: number, status: "open" | "done"
   return { ok: true };
 }
 
-export async function closeRestockAlertsAction(productSlug: string): Promise<ActionResult> {
+export async function closeRestockAlertsAction(product: string): Promise<ActionResult> {
   await requireAdmin();
-  const n = await ops.closeRestockAlerts(String(productSlug));
+  const n = await ops.closeRestockAlerts(String(product));
   refresh();
   return { ok: true, message: `${n} alert${n === 1 ? "" : "s"} marked as done.` };
 }
@@ -310,38 +373,6 @@ export async function deleteRequestAction(id: number): Promise<ActionResult> {
   await ops.deleteRequest(Number(id));
   refresh();
   return { ok: true };
-}
-
-/* ---------- Coupons ---------- */
-
-const couponSchema = z
-  .object({
-    code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,24}$/, "3–24 letters, numbers, - or _"),
-    kind: z.enum(["percent", "fixed"]),
-    value: z.number().int().positive("Enter a discount"),
-    active: z.boolean(),
-    minCents: z.number().int().min(0),
-    maxUses: z.number().int().positive().nullable(),
-    expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
-    note: z.string().trim().max(200).nullable(),
-  })
-  .refine((c) => c.kind !== "percent" || c.value <= 90, { path: ["value"], message: "Percent discounts can be at most 90%." });
-
-export async function saveCouponAction(input: unknown, previousCode: string | null): Promise<ActionResult> {
-  await requireAdmin();
-  const parsed = couponSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesToErrors(parsed.error) };
-  if (parsed.data.code !== previousCode && (await ops.readCoupon(parsed.data.code))) return fail("A coupon with this code already exists.", "code");
-  await ops.writeCoupon(parsed.data, previousCode ?? undefined);
-  refresh();
-  return { ok: true, id: parsed.data.code, message: "Coupon saved." };
-}
-
-export async function deleteCouponAction(code: string): Promise<ActionResult> {
-  await requireAdmin();
-  await ops.deleteCoupon(String(code));
-  refresh();
-  return { ok: true, message: "Coupon deleted." };
 }
 
 /* ---------- Customer sign-in details (encrypted; see lib/credentials.ts) ---------- */

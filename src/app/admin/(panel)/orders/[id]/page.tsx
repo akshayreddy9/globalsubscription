@@ -4,12 +4,16 @@ import { notFound } from "next/navigation";
 import { Badge, PageTitle } from "@/components/admin/kit";
 import { OrderPanel } from "@/components/admin/order-panel";
 import { SignInPanel } from "@/components/admin/sign-in-panel";
-import { purgeOldSignIns, readSealedSignIn } from "@/lib/db/credentials";
+import { LoginPanel } from "@/components/admin/login-panel";
+import { dateTimeIn } from "@/lib/admin/time";
+import { credentialsEnabled, KEEP_LOGIN_DAYS } from "@/lib/credentials";
+import { purgeOldSignIns, readSealedLogin, readSealedSignIn } from "@/lib/db/credentials";
 import { cryptoPaymentForOrder } from "@/lib/db/crypto";
 import { readOrder } from "@/lib/db/ops";
 import { readSettings } from "@/lib/db/repo";
 import { apiOrderFor, walletPaymentFor } from "@/lib/db/resellers";
 import { formatUsd } from "@/lib/money";
+import { refundsReseller } from "@/lib/reseller/logic";
 import { statusInfo } from "@/lib/orders/pricing";
 import { CRYPTO_REVIEW } from "@/lib/payments/crypto";
 import { cryptoStatusLabel } from "@/lib/payments/labels";
@@ -20,10 +24,14 @@ export const metadata: Metadata = { title: "Order" };
 export default async function OrderPage({ params }: PageProps<"/admin/orders/[id]">) {
   const { id } = await params;
   await purgeOldSignIns();
-  const [order, settings, api, wallet, crypto, signIn] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id), cryptoPaymentForOrder(id), readSealedSignIn(id)]);
+  const [order, settings, api, wallet, crypto, signIn, login] = await Promise.all([readOrder(id), readSettings(), apiOrderFor(id), walletPaymentFor(id), cryptoPaymentForOrder(id), readSealedSignIn(id), readSealedLogin(id)]);
   if (!order) notFound();
   const info = statusInfo[order.status];
-  const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  const { timeZone } = settings.supportHours;
+  const when = (iso: string) => dateTimeIn(iso, timeZone);
+  const balance = wallet ? { cents: wallet.amountCents, returned: wallet.refunded } : api ? { cents: api.chargeCents, returned: api.refunded } : null;
+  // Orders from before customers could choose have no `account`; the box shows for those too.
+  const wantsLogin = !api && (order.account?.startsWith("New ready account") ?? true);
 
   return (
     <>
@@ -187,12 +195,26 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
             <section className="rounded-2xl border border-lime/20 bg-lime/[0.03] p-5 sm:p-6">
               <h2 className="font-sans text-base font-extrabold tracking-normal">Customer sign-in details</h2>
               <div className="mt-2">
-                <SignInPanel orderId={order.id} savedAt={signIn.createdAt} viewedAt={signIn.viewedAt} />
+                <SignInPanel orderId={order.id} savedAt={signIn.createdAt} viewedAt={signIn.viewedAt} timeZone={timeZone} />
               </div>
             </section>
           )}
         </div>
-        <OrderPanel key={order.id} order={order} isApi={Boolean(api)} storeName={settings.name} reviewUrl={order.reviewToken ? absoluteUrl(`/review?t=${order.reviewToken}`) : null} />
+        <OrderPanel
+          key={order.id}
+          order={order}
+          isApi={Boolean(api)}
+          balance={balance}
+          crypto={crypto ? { settled: crypto.settled, review: CRYPTO_REVIEW.includes(crypto.status) } : null}
+          missingLogin={order.account?.startsWith("New ready account") === true && !login}
+          hasLogin={Boolean(login)}
+          trackUrl={absoluteUrl(`/track-order?order=${encodeURIComponent(order.id)}`)}
+          loginPanel={
+            wantsLogin || login ? (
+              <LoginPanel key={login?.createdAt ?? "none"} orderId={order.id} saved={login ? { createdAt: login.createdAt, seenAt: login.seenAt } : null} enabled={credentialsEnabled()} delivered={order.status === "delivered"} stopped={refundsReseller(order.status)} keepDays={KEEP_LOGIN_DAYS} timeZone={timeZone} />
+            ) : null
+          }
+          storeName={settings.name} reviewUrl={order.reviewToken ? absoluteUrl(`/review?t=${order.reviewToken}`) : null} />
       </div>
     </>
   );

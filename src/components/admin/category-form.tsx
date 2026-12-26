@@ -22,7 +22,7 @@ export function CategoryForm({ initial, isNew, productCount }: { initial: Catego
       <Card title="Category">
         <div className="grid gap-5 sm:grid-cols-2">
           <Text label="Name" value={c.name} max={40} error={errors.name} onChange={(v) => ed.setDraft((x) => ({ ...x, name: v, ...(slugTouched ? {} : { slug: slugify(v) }) }))} />
-          <Field label="Web address" error={errors.slug} hint={!isNew && c.slug !== initial.slug ? `Products move with it. Update any links to /category/${initial.slug}.` : undefined}>
+          <Field label="Web address" error={errors.slug} hint={!isNew && c.slug !== initial.slug ? "Products move with it, and the old address will redirect here automatically." : undefined}>
             <div className="flex items-center overflow-hidden rounded-xl border border-white/10 bg-black/30 focus-within:border-lime/70">
               <span className="pl-3.5 text-sm text-fg-3">/category/</span>
               <input aria-label="Web address" value={c.slug} onChange={(e) => { setSlugTouched(true); set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-")); }} className="w-full bg-transparent py-2.5 pr-3 font-mono text-sm focus:outline-none" aria-invalid={Boolean(errors.slug)} />

@@ -3,20 +3,21 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { deleteReviewAction, moderateReviewAction } from "@/lib/admin/actions";
+import { dateTimeIn } from "@/lib/admin/time";
 import type { Review } from "@/lib/db/ops";
 import { Badge } from "./kit";
 
-export function ReviewQueue({ reviews, titles }: { reviews: Review[]; titles: Record<string, string> }) {
+export function ReviewQueue({ reviews, titles, timeZone }: { reviews: Review[]; titles: Record<string, string>; timeZone: string }) {
   return (
     <ul className="grid gap-3">
       {reviews.map((r) => (
-        <ReviewRow key={r.id} review={r} title={titles[r.productSlug] ?? r.productSlug} />
+        <ReviewRow key={r.id} review={r} title={titles[r.productSlug] ?? r.productSlug} timeZone={timeZone} />
       ))}
     </ul>
   );
 }
 
-function ReviewRow({ review: r, title }: { review: Review; title: string }) {
+function ReviewRow({ review: r, title, timeZone }: { review: Review; title: string; timeZone: string }) {
   const [reply, setReply] = useState(r.reply ?? "");
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -39,7 +40,7 @@ function ReviewRow({ review: r, title }: { review: Review; title: string }) {
             {r.country && <span className="text-fg-3"> · {r.country}</span>} <span className="text-fg-3">on</span> <span className="font-semibold">{title}</span>
           </p>
           <p className="text-xs text-fg-3">
-            {new Date(r.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · order{" "}
+            {dateTimeIn(r.createdAt, timeZone)} · order{" "}
             <Link href={`/admin/orders/${r.orderId}`} className="font-mono hover:text-lime">
               {r.orderId}
             </Link>

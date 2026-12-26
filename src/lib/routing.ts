@@ -12,14 +12,22 @@ export interface RouteIndex {
   policies: Set<string>;
   /** Old product slug → current slug. */
   redirects: Record<string, string>;
+  /** Old category and policy slugs → current slug. */
+  pageRedirects: { category: Record<string, string>; policies: Record<string, string> };
+}
+
+function page(section: "category" | "policies", slug: string, exists: Set<string>, idx: RouteIndex): RouteResolution {
+  if (exists.has(slug)) return { kind: "ok" };
+  const moved = Object.hasOwn(idx.pageRedirects[section], slug) ? idx.pageRedirects[section][slug] : undefined;
+  return moved && exists.has(moved) ? { kind: "redirect", location: `/${section}/${moved}` } : { kind: "not_found" };
 }
 
 function check(section: string, slug: string, idx: RouteIndex): RouteResolution | undefined {
   switch (section) {
     case "category":
-      return idx.categories.has(slug) ? { kind: "ok" } : { kind: "not_found" };
+      return page("category", slug, idx.categories, idx);
     case "policies":
-      return idx.policies.has(slug) ? { kind: "ok" } : { kind: "not_found" };
+      return page("policies", slug, idx.policies, idx);
     case "product": {
       if (idx.products.has(slug)) return { kind: "ok" };
       const moved = idx.redirects[slug];
