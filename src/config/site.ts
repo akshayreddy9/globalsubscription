@@ -12,7 +12,7 @@ export const site = {
   previewMode: true,
 
   contact: {
-    email: "support@example.com",
+    email: "support@suresubs.com",
     /** WhatsApp number in international format, digits only (e.g. "919876543210"). Empty hides WhatsApp. */
     whatsapp: "919346340568",
     /** Telegram username without "@". Empty hides Telegram. */
