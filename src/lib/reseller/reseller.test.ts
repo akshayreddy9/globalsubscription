@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/v2/route";
 import { readOrder, updateOrder } from "@/lib/db/ops";
 import { adjustBalance, createReseller, readLedger, readReseller, refundApiOrder, rotateKey } from "@/lib/db/resellers";
 import { apiStatus, hashKey, keyPreview, looksLikeApiKey, makeApiKey, ratePer1000, resellerUnitCents, toId, toIdList } from "./logic";
+
+vi.mock("next/server", () => ({ connection: async () => undefined, after: () => undefined }));
 
 type Svc = { service: number; name: string; rate: string; price: string; max: string };
 

@@ -12,6 +12,7 @@ import { MAX_DISCOUNT_PCT, refundsReseller } from "@/lib/reseller/logic";
 import { formatUsd } from "@/lib/money";
 import { isOrderStatus, statusInfo } from "@/lib/orders/pricing";
 import { clearRouteIndex } from "@/lib/route-index";
+import { emailCustomer, updateFor } from "@/lib/order-emails";
 import { siteSettingsSchema } from "@/lib/settings/schema";
 import { TAGS } from "@/lib/tags";
 import { requireAdmin, signIn, signOut } from "./auth";
@@ -203,6 +204,7 @@ export async function updateOrderAction(id: string, patch: { status?: string; ad
   if (patch.adminNote !== undefined && patch.adminNote.length > 2000) return fail("Note is too long.", "adminNote");
   if (patch.delivery !== undefined && patch.delivery.length > 2000) return fail("Delivery details are too long.", "delivery");
   const orderId = String(id);
+  const before = status ? await ops.readOrder(orderId) : undefined;
 
   // Money that went back to the balance when the order was cancelled is taken again before the
   // order counts as paid, so it can't be handed over for free.
@@ -223,7 +225,10 @@ export async function updateOrderAction(id: string, patch: { status?: string; ad
   // Paid/delivered orders feed the product page counters.
   updateTag(TAGS.orders);
   refresh();
-  const message = status ? `Marked as ${statusInfo[status].label.toLowerCase()}.` : patch.delivery !== undefined ? "Delivery details saved." : "Note saved.";
+  const kind = status && before ? updateFor(before.status, status) : null;
+  const mailed = kind ? await emailCustomer(kind, order, refunded) : "skipped";
+  const mailNote = { sent: " The customer was emailed.", failed: " The email to the customer couldn't be sent, so message them yourself.", skipped: "" }[mailed];
+  const message = status ? `Marked as ${statusInfo[status].label.toLowerCase()}.${mailNote}` : patch.delivery !== undefined ? "Delivery details saved." : "Note saved.";
   if (charged) return { ok: true, message: `${message} ${formatUsd(charged)} taken from the customer's balance again.` };
   return { ok: true, message: refunded ? `${message} ${formatUsd(refunded)} returned to the customer's balance.` : message };
 }

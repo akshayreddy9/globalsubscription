@@ -1,8 +1,10 @@
+import { after } from "next/server";
 import { isCountryCode } from "@/config/countries";
 import { deliveryLabels, isAvailableIn } from "@/lib/catalog/logic";
 import type { Product } from "@/lib/catalog/types";
 import { readCategories, readProducts, readSettings } from "@/lib/db/repo";
 import { placeApiOrder, readApiOrders, serviceByNumber, serviceNumbers, type ApiOrderView, type Reseller } from "@/lib/db/resellers";
+import { alertOrder } from "@/lib/order-emails";
 import { makeOrderId, priceCart } from "@/lib/orders/pricing";
 import { apiStatus, ratePer1000, resellerUnitCents, toId, toIdList, usd } from "./logic";
 
@@ -81,9 +83,10 @@ export async function addOrder(reseller: Reseller, params: Record<string, string
 
   const settings = await readSettings();
   for (let attempt = 0; attempt < 5; attempt++) {
+    const orderId = makeOrderId(settings.orderPrefix);
     const saved = await placeApiOrder({
       reseller,
-      orderId: makeOrderId(settings.orderPrefix),
+      orderId,
       serviceNum,
       link,
       quantity,
@@ -92,7 +95,10 @@ export async function addOrder(reseller: Reseller, params: Record<string, string
       subtotalCents: priced.subtotalCents,
       chargeCents,
     });
-    if (saved.ok) return { order: saved.num };
+    if (saved.ok) {
+      after(() => alertOrder("deliver", orderId));
+      return { order: saved.num };
+    }
     if (saved.reason === "funds") return { error: "Not enough funds on balance" };
   }
   return { error: "Could not create the order, please retry" };

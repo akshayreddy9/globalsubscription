@@ -66,6 +66,8 @@ Open **`/admin`** and sign in. Everything below is edited there and goes live on
 
 **Daily clean-up:** a Vercel schedule (`vercel.json` → `src/app/api/jobs/cleanup/route.ts`) deletes customer passwords after 7 days and new-account logins after 30, even if nobody opens the admin.
 
+**Emails:** everything is sent from `SMTP_USER` (support@suresubs.com). Customers get an email when they order, when part of a payment arrives, and when the order is paid, delivered, cancelled or refunded. The team gets one at the support email in Store settings when an order is ready to deliver or needs a payment link, a payment needs checking, or a request or review comes in. Passwords and logins are never emailed.
+
 ## Customer accounts and balance
 
 Accounts are **optional** — anyone can still order and get delivery as a guest. At **`/account`** (linked in the header and footer) a customer signs in with a 6-digit code sent to their email (no passwords; codes work once for 10 minutes, five guesses at most, rate-limited). Signed in, they see:
@@ -135,5 +137,4 @@ Work through the **Launch checklist** on the admin dashboard. In short:
 
 - Online card payments with verified webhooks. Orders are currently confirmed by your team, who send a payment link.
 - Customer accounts and order history (customers track orders by number + email instead).
-- Automatic emails/notifications when an order changes status (the admin sends them by chat or email for now).
 - Additional languages.

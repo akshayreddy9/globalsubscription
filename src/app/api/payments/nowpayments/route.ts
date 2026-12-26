@@ -1,7 +1,11 @@
 import { revalidateTag } from "next/cache";
-import { readCryptoPayment, recordCryptoStatus, settleCryptoPayment } from "@/lib/db/crypto";
+import { after } from "next/server";
+import { readCryptoPayment, recordCryptoStatus, settleCryptoPayment, type CryptoPayment } from "@/lib/db/crypto";
+import { readOrder } from "@/lib/db/ops";
+import { alertOrder, emailCustomer, emailTeam } from "@/lib/order-emails";
 import { cryptoConfig, isRedeposit, outcomeFor, verifyIpn } from "@/lib/payments/crypto";
 import { fetchPayment } from "@/lib/payments/nowpayments";
+import { absoluteUrl } from "@/lib/seo";
 import { TAGS } from "@/lib/tags";
 
 /*
@@ -14,6 +18,12 @@ const MAX_BODY = 20_000;
 
 function reply(body: Record<string, unknown>, status = 200): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
+}
+
+/** Tells the team about money that needs a person: for an order, or for a balance top-up. */
+function alertProblem(p: CryptoPayment, kind: "partial" | "extra", once: string): Promise<void> {
+  if (p.orderId) return alertOrder(kind, p.orderId, once);
+  return emailTeam({ subject: "Check a balance top-up", text: ["Crypto money arrived for a balance top-up, but it couldn't be added by itself."], button: { label: "Open Resellers", url: absoluteUrl("/admin/resellers") } }, once);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -41,6 +51,7 @@ export async function POST(request: Request): Promise<Response> {
   if (isRedeposit(payment)) {
     // Keep the first payment's id and amount on record; just flag that more money arrived.
     if (outcome === "redeposit") await recordCryptoStatus(ref, { status: "redeposit", paymentId: null, payCurrency: null, paidAmount: null });
+    if (outcome === "redeposit") after(() => alertProblem(ours, "extra", `extra:${ref}:${payment.payment_id ?? ""}`));
     return reply({ ok: true });
   }
   await recordCryptoStatus(ref, {
@@ -50,10 +61,29 @@ export async function POST(request: Request): Promise<Response> {
     paidAmount: payment.actually_paid != null ? String(payment.actually_paid).slice(0, 40) : null,
   });
 
+  // Notifications repeat; each problem is reported once a day at most, and not after it was settled.
+  if ((outcome === "partial" || outcome === "mismatch") && !ours.settled) {
+    after(async () => {
+      if (outcome === "partial" && ours.orderId && ours.status !== "partially_paid") {
+        const order = await readOrder(ours.orderId);
+        if (order && (order.status === "new" || order.status === "awaiting_payment")) await emailCustomer("partial", order);
+      }
+      await alertProblem(ours, "partial", `partial:${ref}`);
+    });
+  }
   if (outcome === "mismatch") console.error(`[crypto] Payment for ${ref} doesn't match the amount asked for; not applied.`);
   if (outcome === "paid") {
     const settled = await settleCryptoPayment(ref);
     if (settled.applied && settled.kind === "order") revalidateTag(TAGS.orders, { expire: 0 });
+    if (settled.applied && settled.kind === "order" && ours.orderId) {
+      const { orderId } = ours;
+      after(async () => {
+        if (!settled.orderOpen) return alertOrder("closed", orderId);
+        const order = await readOrder(orderId);
+        if (order) await emailCustomer("paid", order);
+        await alertOrder("deliver", orderId);
+      });
+    }
   }
   return reply({ ok: true });
 }
