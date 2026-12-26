@@ -10,12 +10,12 @@ import { formatEstimate, formatUsd } from "@/lib/money";
 import { buildOrderMessage, cartTotalCents, type ResolvedLine } from "@/lib/order-message";
 import type { Channel } from "@/lib/contact";
 import { accountSummaryAction, type AccountSummary } from "@/lib/account/actions";
-import { checkCouponAction, placeOrderAction, type CouponCheck } from "@/lib/store-actions";
+import { placeOrderAction } from "@/lib/store-actions";
 import { ChannelButtons, Field } from "./channels";
 import { RestockForm } from "./request-form";
 import { AvailabilityBadge, CurrencyNote, DealPrice, Price } from "./prefs";
 import { useSettings } from "./settings-provider";
-import { GuaranteeBadges, Icon, ProductArt } from "./ui";
+import { BulkNote, GuaranteeBadges, Icon, ProductArt } from "./ui";
 
 export function CartButton() {
   const count = useCart().reduce((n, l) => n + l.qty, 0);
@@ -247,9 +247,6 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
     };
   }, []);
   const [orderError, setOrderError] = useState<string | null>(null);
-  const [couponInput, setCouponInput] = useState("");
-  const [coupon, setCoupon] = useState<CouponCheck | null>(null);
-  const [checking, setChecking] = useState(false);
 
   const lines: (ResolvedLine & { full: Product })[] = cart.flatMap((l) => {
     const product = products.find((p) => p.slug === l.slug);
@@ -322,19 +319,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
     );
   }
 
-  const appliedCoupon = coupon?.ok ? coupon : null;
-  const shownTotal = appliedCoupon ? appliedCoupon.totalCents : total;
   const cartInput = lines.map((l) => ({ slug: l.product.slug, planId: l.plan.id, qty: l.qty }));
-
-  async function applyCode() {
-    if (!couponInput.trim()) return;
-    setChecking(true);
-    try {
-      setCoupon(await checkCouponAction(couponInput, cartInput));
-    } finally {
-      setChecking(false);
-    }
-  }
 
   async function payFromBalance() {
     const form = formRef.current;
@@ -345,7 +330,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
     setOrderError(null);
     setPaying(true);
     try {
-      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, signIn: signInFields(get), payWithBalance: true }).catch(() => ({
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", customer, signIn: signInFields(get), payWithBalance: true }).catch(() => ({
         ok: false as const,
         error: "We couldn't reach the store. Check your connection and try again.",
       }));
@@ -367,7 +352,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
     setOrderError(null);
     setCryptoBusy(true);
     try {
-      const result = await placeOrderAction({ lines: cartInput, channel: "email", coupon: appliedCoupon?.code, customer, signIn: signInFields(get), payWithCrypto: true }).catch(() => ({
+      const result = await placeOrderAction({ lines: cartInput, channel: "email", customer, signIn: signInFields(get), payWithCrypto: true }).catch(() => ({
         ok: false as const,
         error: "We couldn't reach the store. Check your connection and try again.",
       }));
@@ -392,7 +377,7 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
     const customer = { name: get("name"), email: get("email"), phone: get("phone") || undefined, note: get("note") || undefined, account: accountChoice(get) };
     setOrderError(null);
     // The order is saved and re-priced on the server first; the message carries its number.
-    const result = await placeOrderAction({ lines: cartInput, channel, coupon: appliedCoupon?.code, customer, signIn: signInFields(get) }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
+    const result = await placeOrderAction({ lines: cartInput, channel, customer, signIn: signInFields(get) }).catch(() => ({ ok: false as const, error: "We couldn't reach the store. Check your connection and try again." }));
     if (!result.ok) {
       setOrderError(result.error);
       return null;
@@ -410,56 +395,59 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_420px]">
-      <ul className="space-y-3">
-        {lines.map((l) => (
-          <li key={`${l.product.slug}-${l.plan.id}`} className="card flex gap-4 p-4">
-            <ProductArt product={l.full} size="mini" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <Link href={`/product/${l.product.slug}`} className="font-semibold hover:text-lime">
-                    {l.product.title}
-                  </Link>
-                  <p className="text-sm text-fg-2">{l.plan.label}</p>
+      <div>
+        <ul className="space-y-3">
+          {lines.map((l) => (
+            <li key={`${l.product.slug}-${l.plan.id}`} className="card flex gap-4 p-4">
+              <ProductArt product={l.full} size="mini" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <Link href={`/product/${l.product.slug}`} className="font-semibold hover:text-lime">
+                      {l.product.title}
+                    </Link>
+                    <p className="text-sm text-fg-2">{l.plan.label}</p>
+                  </div>
+                  <Price cents={l.plan.priceCents * l.qty} className="font-mono font-semibold" />
                 </div>
-                <Price cents={l.plan.priceCents * l.qty} className="font-mono font-semibold" />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                {maxQtyFor(l.plan) > 1 ? (
-                  <div className="flex items-center rounded-full border border-edge-2" role="group" aria-label={`Quantity for ${l.product.title}`}>
-                    <button type="button" aria-label="Decrease quantity" className="grid size-9 place-items-center text-fg-2 hover:text-fg" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty - 1)}>
-                      −
-                    </button>
-                    <span className="w-8 text-center font-mono text-sm" aria-live="polite">
-                      {l.qty}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  {maxQtyFor(l.plan) > 1 ? (
+                    <div className="flex items-center rounded-full border border-edge-2" role="group" aria-label={`Quantity for ${l.product.title}`}>
+                      <button type="button" aria-label="Decrease quantity" className="grid size-9 place-items-center text-fg-2 hover:text-fg" onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty - 1)}>
+                        −
+                      </button>
+                      <span className="w-8 text-center font-mono text-sm" aria-live="polite">
+                        {l.qty}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Increase quantity"
+                        disabled={l.qty >= maxQtyFor(l.plan)}
+                        className="grid size-9 place-items-center text-fg-2 hover:text-fg disabled:opacity-30"
+                        onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty + 1, maxQtyFor(l.plan))}
+                      >
+                        +
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="chip">
+                      <Icon name="key" className="size-3.5 text-lime" /> For your own account
                     </span>
-                    <button
-                      type="button"
-                      aria-label="Increase quantity"
-                      disabled={l.qty >= maxQtyFor(l.plan)}
-                      className="grid size-9 place-items-center text-fg-2 hover:text-fg disabled:opacity-30"
-                      onClick={() => setLineQty(l.product.slug, l.plan.id, l.qty + 1, maxQtyFor(l.plan))}
-                    >
-                      +
+                  )}
+                  <div className="flex items-center gap-4">
+                    <AvailabilityBadge availability={l.full.availability} />
+                    <button type="button" className="text-sm text-fg-3 hover:text-bad" onClick={() => setLineQty(l.product.slug, l.plan.id, 0)}>
+                      Remove
                     </button>
                   </div>
-                ) : (
-                  <span className="chip">
-                    <Icon name="key" className="size-3.5 text-lime" /> For your own account
-                  </span>
-                )}
-                <div className="flex items-center gap-4">
-                  <AvailabilityBadge availability={l.full.availability} />
-                  <button type="button" className="text-sm text-fg-3 hover:text-bad" onClick={() => setLineQty(l.product.slug, l.plan.id, 0)}>
-                    Remove
-                  </button>
                 </div>
+                {!l.plan.inStock && <p className="mt-2 text-sm text-bad">This plan is out of stock — remove it to continue.</p>}
               </div>
-              {!l.plan.inStock && <p className="mt-2 text-sm text-bad">This plan is out of stock — remove it to continue.</p>}
-            </div>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+        <BulkNote className="mt-4" />
+      </div>
 
       <aside className="lg:sticky lg:top-32 lg:self-start">
         <form ref={formRef} onSubmit={(e) => e.preventDefault()} className="card space-y-4 p-6">
@@ -467,43 +455,10 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
           <div className="flex items-end justify-between border-b border-edge pb-4">
             <span className="text-fg-2">Total</span>
             <span className="text-right">
-              {appliedCoupon && <Price cents={total} className="block font-mono text-sm text-fg-3 line-through" />}
-              <Price cents={shownTotal} className="font-display text-3xl font-bold" />
+              <Price cents={total} className="font-display text-3xl font-bold" />
             </span>
           </div>
-          <CurrencyNote cents={shownTotal} />
-          <div>
-            <label htmlFor="f-coupon" className="text-sm font-semibold">
-              Discount code
-            </label>
-            <div className="mt-2 flex gap-2">
-              <input
-                id="f-coupon"
-                value={couponInput}
-                onChange={(e) => {
-                  setCouponInput(e.target.value.toUpperCase());
-                  if (coupon) setCoupon(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    applyCode();
-                  }
-                }}
-                autoComplete="off"
-                placeholder="Optional"
-                className="field font-mono uppercase"
-              />
-              <button type="button" onClick={applyCode} disabled={checking || !couponInput.trim()} className="btn btn-ghost h-11 shrink-0 px-4">
-                {checking ? "…" : "Apply"}
-              </button>
-            </div>
-            {coupon && (
-              <p role="status" className={`mt-2 text-sm ${coupon.ok ? "text-good" : "text-bad"}`}>
-                {coupon.ok ? `${coupon.code} applied — you save ${formatUsd(coupon.discountCents)}.` : coupon.error}
-              </p>
-            )}
-          </div>
+          <CurrencyNote cents={total} />
           <Field label="Your name" name="name" required autoComplete="name" />
           <Field label="Email for delivery" name="email" type="email" required autoComplete="email" />
           <Field label="WhatsApp / phone (optional)" name="phone" type="tel" autoComplete="tel" />
@@ -518,8 +473,8 @@ export function CartView({ products, crypto = false, secureLogin = false }: { pr
             <p className="rounded-xl bg-bad/10 p-3 text-sm text-bad">Remove out-of-stock items to place your order.</p>
           ) : (
             <>
-              <BalanceOption account={account} totalCents={shownTotal} paying={paying} onPay={payFromBalance} />
-              {crypto && <CryptoOption totalCents={shownTotal} busy={cryptoBusy} onPay={payWithCrypto} />}
+              <BalanceOption account={account} totalCents={total} paying={paying} onPay={payFromBalance} />
+              {crypto && <CryptoOption totalCents={total} busy={cryptoBusy} onPay={payWithCrypto} />}
               <div className="grid gap-2">
                 <p className="text-sm text-fg-2">
                   {crypto ? "Prefer another way to pay? Send us your order and our team replies with a secure payment link." : "Send us your order. Our team confirms it and replies with a secure payment link."}

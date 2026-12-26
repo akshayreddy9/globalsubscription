@@ -13,7 +13,7 @@ import { allow, insertOrder, insertRequest, readCoupon, readOrder, readOrderByRe
 import { currentCustomer } from "@/lib/account/session";
 import { payOrderFromBalance, walletForCustomer } from "@/lib/db/resellers";
 import { clientIp } from "@/lib/ip";
-import { applyCoupon, makeOrderId, normaliseCode, priceCart, type CartLineInput, type PricedLine } from "@/lib/orders/pricing";
+import { applyCoupon, makeOrderId, normaliseCode, priceCart, type PricedLine } from "@/lib/orders/pricing";
 import { coinLabel } from "@/lib/payments/labels";
 import { TAGS } from "@/lib/tags";
 import { credentialsEnabled, seal } from "@/lib/credentials";
@@ -45,22 +45,6 @@ function confirmByEmail(storeName: string, orderId: string, to: string, lines: P
 
 async function pricedProducts() {
   return (await readProducts()).map((r) => r.product);
-}
-
-/* ---------- Coupons ---------- */
-
-export type CouponCheck = { ok: true; code: string; discountCents: number; totalCents: number } | { ok: false; error: string };
-
-export async function checkCouponAction(rawCode: string, lines: CartLineInput[]): Promise<CouponCheck> {
-  if (!(await allow(`coupon:${await clientIp()}`, 30, HOUR))) return { ok: false, error: "Too many tries. Please wait a little." };
-  const code = normaliseCode(String(rawCode ?? ""));
-  const parsedLines = linesSchema.safeParse(lines);
-  if (!code || !parsedLines.success) return { ok: false, error: "Enter a code." };
-  const priced = priceCart(parsedLines.data, await pricedProducts());
-  if (!priced.ok) return priced;
-  const applied = applyCoupon(priced, await readCoupon(code));
-  if (!applied.ok) return applied;
-  return { ok: true, code, discountCents: applied.discountCents, totalCents: applied.totalCents };
 }
 
 /* ---------- Orders ---------- */
