@@ -1,4 +1,5 @@
 import { readCategories, readPageRedirects, readPolicies, readProducts, readRedirects } from "@/lib/db/repo";
+import { publicGuides } from "@/lib/guides";
 import type { RouteIndex } from "./routing";
 
 /*
@@ -17,6 +18,7 @@ export function getRouteIndex(): Promise<RouteIndex> {
       products: new Set(products.map((r) => r.product.slug)),
       categories: new Set(categories.map((c) => c.slug)),
       policies: new Set(policies.map((p) => p.slug)),
+      guides: new Set(publicGuides().map((g) => g.slug)),
       redirects,
       pageRedirects,
     };

@@ -1,6 +1,7 @@
 import { site } from "@/config/site";
-import { cheapestPlan, isInStock, priceRange, type Category, type Product } from "@/lib/catalog/logic";
+import { cheapestPlan, isInStock, type Category, type Product } from "@/lib/catalog/logic";
 import type { SiteSettings } from "@/lib/settings/schema";
+import type { Guide } from "@/lib/guides";
 import { centsToDecimal, formatUsd } from "@/lib/money";
 
 /* ---------- URLs ---------- */
@@ -14,6 +15,8 @@ export const paths = {
   track: () => "/track-order",
   contact: () => "/contact",
   help: () => "/help",
+  guides: () => "/guides",
+  guide: (slug: string) => `/guides/${slug}`,
   reviews: () => "/reviews",
   policy: (slug: string) => `/policies/${slug}`,
   request: () => "/request",
@@ -21,6 +24,11 @@ export const paths = {
   resellers: () => "/resellers",
   account: () => "/account",
 };
+
+/** Sharing tags every page needs. A page's own openGraph replaces the layout's, so it has to repeat them. */
+export function openGraphBase(s: Pick<SiteSettings, "name">) {
+  return { type: "website", siteName: s.name, locale: "en" } as const;
+}
 
 export function absoluteUrl(path: string): string {
   return new URL(path, site.url).toString();
@@ -83,6 +91,23 @@ export function breadcrumbLd(items: { name: string; path: string }[]): JsonLd {
   };
 }
 
+export function articleLd(guide: Guide, s: Pick<SiteSettings, "name">): JsonLd {
+  const publisher = { "@type": "Organization", name: s.name, url: site.url, logo: { "@type": "ImageObject", url: absoluteUrl("/logo.png") } };
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: guide.title,
+    description: guide.description,
+    image: absoluteUrl("/opengraph-image.png"),
+    datePublished: guide.published,
+    dateModified: guide.updated,
+    inLanguage: "en",
+    mainEntityOfPage: absoluteUrl(paths.guide(guide.slug)),
+    author: publisher,
+    publisher,
+  };
+}
+
 /**
  * Product structured data. Ratings are only included when real, approved reviews exist and are
  * shown on the same page, as Google requires — never invented or copied.
@@ -93,7 +118,6 @@ export function productLd(
   s: Pick<SiteSettings, "name">,
   reviews: { name: string; rating: number; body: string; createdAt: string }[] = [],
 ): JsonLd {
-  const { low, high } = priceRange(product);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -106,24 +130,17 @@ export function productLd(
     // Product rich results need an image. Next adds a code to the address of opengraph-image.tsx
     // that can't be known here, so the same picture is also served at this fixed address.
     image: absoluteUrl(`${paths.product(product.slug)}/share-image`),
-    offers: {
-      "@type": "AggregateOffer",
+    // One Offer per plan: Google's product results read Offer, not AggregateOffer.
+    offers: product.plans.map((plan) => ({
+      "@type": "Offer",
+      name: `${product.title} — ${plan.label}`,
+      sku: plan.id,
+      price: centsToDecimal(plan.priceCents),
       priceCurrency: "USD",
-      lowPrice: centsToDecimal(low),
-      highPrice: centsToDecimal(high),
-      offerCount: product.plans.length,
-      availability: isInStock(product) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      availability: plan.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      url: absoluteUrl(paths.product(product.slug)),
       seller: { "@type": "Organization", name: s.name },
-      offers: product.plans.map((plan) => ({
-        "@type": "Offer",
-        name: `${product.title} — ${plan.label}`,
-        sku: plan.id,
-        price: centsToDecimal(plan.priceCents),
-        priceCurrency: "USD",
-        availability: plan.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-        url: absoluteUrl(paths.product(product.slug)),
-      })),
-    },
+    })),
     ...(reviews.length
       ? {
           aggregateRating: {

@@ -4,7 +4,8 @@ import { getProduct } from "@/lib/catalog";
 import { currentShift, zonedTimeToInstant } from "./hours";
 import { buildOrderMessage, cartTotalCents } from "./order-message";
 import { resolveRoute as resolve, type RouteIndex } from "./routing";
-import { absoluteUrl, productLd } from "./seo";
+import { articleLd, absoluteUrl, productLd } from "./seo";
+import { getGuide, guides, publicGuides } from "./guides";
 import { buildSitemap } from "./sitemap";
 import { getCategory } from "./catalog";
 import { categories, products } from "./catalog/seed";
@@ -15,6 +16,7 @@ const index: RouteIndex = {
   products: new Set(products.map((p) => p.slug)),
   categories: new Set(categories.map((c) => c.slug)),
   policies: new Set(policies.map((p) => p.slug)),
+  guides: new Set(),
   redirects: productSlugRedirects,
   pageRedirects: { category: { "old-music": categories[0].slug, gone: "no-such-category" }, policies: { "old-refunds": policies[0].slug } },
 };
@@ -91,11 +93,13 @@ describe("routing", () => {
 describe("SEO", () => {
   it("structured data reflects real prices and has no ratings", async () => {
     const yt = (await getProduct("youtube-premium"))!;
-    const ld = productLd(yt, (await getCategory("streaming"))!, { name: "Test" }) as { offers: Record<string, unknown>; image?: string };
-    expect(ld.offers).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: "2.99", highPrice: "22.99", offerCount: 4 });
+    const ld = productLd(yt, (await getCategory("streaming"))!, { name: "Test" }) as { offers: Record<string, unknown>[]; image?: string };
+    expect(ld.offers).toHaveLength(4);
+    for (const offer of ld.offers) expect(offer).toMatchObject({ "@type": "Offer", priceCurrency: "USD", seller: { name: "Test" } });
+    const prices = ld.offers.map((o) => Number(o.price));
+    expect([Math.min(...prices), Math.max(...prices)]).toEqual([2.99, 22.99]);
     expect(ld).not.toHaveProperty("aggregateRating");
     expect(ld.image).toMatch(/\/product\/youtube-premium\/share-image$/);
-    expect((ld.offers.offers as unknown[]).length).toBe(4);
   });
 
   it("sitemap lists products and categories but no cart, search or draft policies", async () => {
@@ -104,6 +108,34 @@ describe("SEO", () => {
     expect(urls).toContain(absoluteUrl("/category/streaming"));
     expect(urls.some((u) => u.includes("/cart") || u.includes("?") || u.includes("/policies/"))).toBe(false);
     expect(new Set(urls).size).toBe(urls.length);
+  });
+});
+
+describe("guides", () => {
+  it("keeps drafts away from visitors until they are approved", async () => {
+    const approved = guides.filter((g) => g.approved).map((g) => g.slug);
+    expect(publicGuides().map((g) => g.slug)).toEqual(approved);
+    for (const g of guides.filter((x) => !x.approved)) expect(getGuide(g.slug)).toBeUndefined();
+    const listed = (await buildSitemap()).map((e) => e.url).filter((u) => u.includes("/guides"));
+    expect(listed).toEqual(approved.length ? ["/guides", ...approved.map((s) => `/guides/${s}`)].map(absoluteUrl) : []);
+  });
+  it("gives a real 404 for drafts, and for the list while nothing is published", () => {
+    expect(resolveRoute("/guides")).toEqual({ kind: "not_found" });
+    expect(resolveRoute("/guides/nope")).toEqual({ kind: "not_found" });
+    const published = { ...index, guides: new Set(["a"]) };
+    expect(resolve("/guides", published)).toEqual({ kind: "ok" });
+    expect(resolve("/guides/a", published)).toEqual({ kind: "ok" });
+    expect(resolve("/guides/a/b", published)).toEqual({ kind: "not_found" });
+  });
+  it("has unique search text that fits, real products and official sources", () => {
+    expect(new Set(guides.flatMap((g) => [g.slug, g.seoTitle, g.description])).size).toBe(guides.length * 3);
+    for (const g of guides) {
+      expect(`${g.seoTitle} | SureSubs`.length).toBeLessThanOrEqual(60);
+      expect(g.description.length).toBeLessThanOrEqual(160);
+      expect(g.products.filter((slug) => !index.products.has(slug))).toEqual([]);
+      expect(g.sources.length).toBeGreaterThan(0);
+      expect(articleLd(g, { name: "Test" })).toMatchObject({ "@type": "Article", headline: g.title, dateModified: g.updated });
+    }
   });
 });
 

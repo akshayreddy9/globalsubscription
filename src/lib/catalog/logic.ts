@@ -18,11 +18,6 @@ export function cheapestPlan(product: Product): Plan {
   return pool.reduce((a, b) => (b.priceCents < a.priceCents ? b : a));
 }
 
-export function priceRange(product: Product): { low: number; high: number } {
-  const prices = product.plans.map((p) => p.priceCents);
-  return { low: Math.min(...prices), high: Math.max(...prices) };
-}
-
 export function perMonthCents(plan: Plan): number | undefined {
   return plan.months ? Math.round(plan.priceCents / plan.months) : undefined;
 }

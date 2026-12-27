@@ -10,6 +10,8 @@ export interface RouteIndex {
   products: Set<string>;
   categories: Set<string>;
   policies: Set<string>;
+  /** Guides visitors may see: drafts are left out, so they are 404s. */
+  guides: Set<string>;
   /** Old product slug → current slug. */
   redirects: Record<string, string>;
   /** Old category and policy slugs → current slug. */
@@ -28,6 +30,8 @@ function check(section: string, slug: string, idx: RouteIndex): RouteResolution 
       return page("category", slug, idx.categories, idx);
     case "policies":
       return page("policies", slug, idx.policies, idx);
+    case "guides":
+      return { kind: idx.guides.has(slug) ? "ok" : "not_found" };
     case "product": {
       if (idx.products.has(slug)) return { kind: "ok" };
       const moved = idx.redirects[slug];
@@ -42,7 +46,8 @@ function check(section: string, slug: string, idx: RouteIndex): RouteResolution 
 export function resolveRoute(pathname: string, idx: RouteIndex): RouteResolution {
   if (pathname.length > 1 && pathname.endsWith("/")) return { kind: "redirect", location: pathname.replace(/\/+$/, "") };
   const [section, slug, ...rest] = pathname.split("/").filter(Boolean);
-  if (!section || !["category", "policies", "product"].includes(section)) return { kind: "ok" };
+  if (!section || !["category", "policies", "product", "guides"].includes(section)) return { kind: "ok" };
+  if (section === "guides" && !slug) return { kind: idx.guides.size ? "ok" : "not_found" };
   if (!slug) return { kind: "not_found" };
   // A generated share image (/product/x/opengraph-image or /share-image) lives under its page; it exists when the page does.
   const isShareImage = rest.length === 1 && /^(opengraph|twitter|share)-image/.test(rest[0]);

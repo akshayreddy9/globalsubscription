@@ -7,8 +7,8 @@ import { filterAndSort, listProducts } from "@/lib/catalog";
 import { breadcrumbLd, itemListLd, paths } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "All Subscriptions — Streaming, Music, AI & Software",
-  description: "Browse every premium subscription we sell: streaming, music, AI tools, productivity and VPN. Per-plan pricing, country availability and delivery time on every product.",
+  title: "All Subscriptions: Music, AI, Video & Software",
+  description: "Browse every premium subscription we sell: streaming, music, AI tools, productivity and VPN. See prices, countries and delivery time for each one.",
   // Search, sort and filter variants all consolidate here.
   alternates: { canonical: paths.shop() },
 };
