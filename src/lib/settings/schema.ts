@@ -50,6 +50,8 @@ export const siteSettingsSchema = z.object({
     seoDescription: z.string().trim().max(170),
   }),
   currency: z.object({
+    /** Follow the daily exchange rates; when off, the rates below are used as typed. */
+    auto: z.boolean(),
     ratesAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     /** Units per 1 USD for every display currency. */
     rates: z.record(z.string(), z.number().positive()),
@@ -90,7 +92,7 @@ export const defaultSettings: SiteSettings = {
     seoTitle: "Premium Subscriptions at Fair Prices, Worldwide",
     seoDescription: "YouTube Premium, Spotify, Netflix, Google AI Pro, Microsoft 365 and more — activated on your own account, priced in your currency, delivered within 6 hours.",
   },
-  currency: { ratesAsOf: RATES_AS_OF, rates: Object.fromEntries(CURRENCIES.map((c) => [c.code, c.rate])) },
+  currency: { auto: true, ratesAsOf: RATES_AS_OF, rates: Object.fromEntries(CURRENCIES.map((c) => [c.code, c.rate])) },
 };
 
 /** Fills in any keys added after a store's settings were first saved. */
@@ -119,6 +121,8 @@ export interface PublicSettings {
   ratesAsOf: string;
 }
 
-export function toPublic(s: SiteSettings): PublicSettings {
-  return { name: s.name, contact: s.contact, supportHours: s.supportHours, replyMinutes: s.replyMinutes, rates: s.currency.rates, ratesAsOf: s.currency.ratesAsOf };
+/** `live`: the daily exchange rates, used unless the owner chose to set their own. */
+export function toPublic(s: SiteSettings, live?: { asOf: string; rates: Record<string, number> }): PublicSettings {
+  const { rates, asOf } = s.currency.auto && live ? live : { rates: s.currency.rates, asOf: s.currency.ratesAsOf };
+  return { name: s.name, contact: s.contact, supportHours: s.supportHours, replyMinutes: s.replyMinutes, rates, ratesAsOf: asOf };
 }

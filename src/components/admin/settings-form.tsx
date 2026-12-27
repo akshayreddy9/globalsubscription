@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { saveSettingsAction } from "@/lib/admin/actions";
+import type { LiveRates } from "@/lib/rates";
 import type { SiteSettings } from "@/lib/settings/schema";
 import { usernameFrom } from "@/lib/contact";
 import { Area, Card, ErrorNote, Field, NumberInput, Repeater, SaveBar, Text, Toggle, useEditor } from "./kit";
@@ -25,10 +26,11 @@ const serverZones = () => NO_ZONES;
 
 const inputCls = "w-full rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm focus:border-lime/70 focus:outline-none";
 
-export function SettingsForm({ initial }: { initial: SiteSettings }) {
+export function SettingsForm({ initial, live }: { initial: SiteSettings; live: LiveRates }) {
   const ed = useEditor(initial, saveSettingsAction);
   const { draft: s, set, errors } = ed;
   const e = (k: string) => errors[k];
+  const { auto } = s.currency;
   // Browser-only list (the server and browser may know different zones), so it never causes a hydration mismatch.
   const timeZones = useSyncExternalStore(noop, browserZones, serverZones);
 
@@ -171,17 +173,28 @@ export function SettingsForm({ initial }: { initial: SiteSettings }) {
         </div>
 
         <div id="currency" className="scroll-mt-24">
-          <Card title="Currency rates" description="Prices are charged in USD. Visitors see an estimate in their own currency using these rates (units per 1 USD).">
-            <Text label="Rates checked on" type="date" value={s.currency.ratesAsOf} error={e("currency.ratesAsOf")} onChange={(v) => set("currency", { ...s.currency, ratesAsOf: v })} />
+          <Card title="Currency rates" description="Prices are charged in USD. Visitors who pick another currency see an estimate using these rates (units per 1 USD).">
+            <Toggle
+              checked={auto}
+              // Switching to your own rates starts from today's, not from old saved ones.
+              onChange={(on) => set("currency", on ? { ...s.currency, auto: true } : { auto: false, ratesAsOf: live.asOf, rates: { ...live.rates } })}
+              label="Update automatically"
+              description="Follows the real exchange rates every day. Turn off to type your own."
+            />
+            {auto ? (
+              <p className="text-sm text-fg-2">Rates for {live.asOf}.</p>
+            ) : (
+              <Text label="Rates checked on" type="date" value={s.currency.ratesAsOf} error={e("currency.ratesAsOf")} onChange={(v) => set("currency", { ...s.currency, ratesAsOf: v })} />
+            )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {Object.entries(s.currency.rates).map(([code, rate]) => (
+              {Object.entries(auto ? live.rates : s.currency.rates).map(([code, rate]) => (
                 <label key={code} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 py-1 pr-1 pl-3.5 focus-within:border-lime/70">
                   <span className="w-10 font-mono text-xs font-bold text-fg-2">{code}</span>
                   <input
                     type="number"
                     step="any"
                     min={0}
-                    disabled={code === "USD"}
+                    disabled={auto || code === "USD"}
                     value={rate}
                     onChange={(ev) => set("currency", { ...s.currency, rates: { ...s.currency.rates, [code]: Number(ev.target.value) } })}
                     className="w-full min-w-0 rounded-lg bg-transparent px-2 py-2 text-right font-mono text-sm tabular-nums focus:outline-none disabled:text-fg-3"

@@ -2,6 +2,7 @@
 export const TAGS = {
   catalog: "catalog",
   settings: "settings",
+  rates: "rates",
   content: "content",
   redirects: "redirects",
   reviews: "reviews",
