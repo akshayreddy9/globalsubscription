@@ -39,7 +39,7 @@ export const guides: Guide[] = [
     description: "Where to find, download and replace Google backup codes, how to sign in with one, and how to keep the rest of your codes safe.",
     published: "2026-12-27",
     updated: "2026-12-27",
-    approved: false,
+    approved: true,
     products: ["youtube-premium", "youtube-music-premium", "google-ai-pro"],
     intro: "A backup code is a one-time code that replaces the text message or app prompt when you sign in to Google. It helps when your phone is lost, switched off or not with you.",
     sections: [
@@ -87,7 +87,7 @@ export const guides: Guide[] = [
     description: "How Spotify's Individual, Duo and Family plans differ: number of accounts, the same-address rule, audiobooks and who each plan suits.",
     published: "2026-12-27",
     updated: "2026-12-27",
-    approved: false,
+    approved: true,
     products: ["spotify-premium"],
     intro: "The three plans give you the same kind of ad-free music. The real difference is how many people are on the plan, and whether they live together.",
     sections: [
@@ -142,7 +142,7 @@ export const guides: Guide[] = [
     description: "YouTube Premium covers videos and music. YouTube Music Premium covers the music app only. See what each one includes and which to choose.",
     published: "2026-12-27",
     updated: "2026-12-27",
-    approved: false,
+    approved: true,
     products: ["youtube-premium", "youtube-music-premium"],
     intro: "YouTube Premium includes everything in YouTube Music Premium, and adds the main YouTube app. So the question is simple: do you want ad-free videos too, or only music?",
     sections: [
@@ -192,7 +192,7 @@ export const guides: Guide[] = [
     description: "Compare Netflix Standard and Premium: Full HD or 4K, two screens or four, downloads and sound. Find out when the bigger plan is worth it.",
     published: "2026-12-27",
     updated: "2026-12-27",
-    approved: false,
+    approved: true,
     products: ["netflix-standard", "netflix-premium"],
     intro: "Both plans have the same ad-free films and series. You pay more for Premium to get a sharper picture, more screens at once and better sound.",
     sections: [
