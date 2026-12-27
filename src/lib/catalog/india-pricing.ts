@@ -1,9 +1,8 @@
-import { CURRENCIES } from "@/config/currencies";
 import type { Product } from "./types";
 
 /*
  * Our price for every plan = the provider's official price in India + a markup that depends on
- * the plan's length, converted to USD (the store's base currency) at the site's INR rate.
+ * the plan's length, converted to USD (the store's base currency) at a fixed INR rate.
  *
  *   12 months or longer → +30%    6 months → +35%    3 months → +40%    1 month → +50%
  *
@@ -14,7 +13,8 @@ import type { Product } from "./types";
  * provider changes its price; the next deploy (schema upgrade) or an admin edit applies it.
  */
 
-export const INR_PER_USD = CURRENCIES.find((c) => c.code === "INR")!.rate;
+/** Fixed on purpose: USD prices are the standard and must not move with the daily display rates. */
+export const INR_PER_USD = 84.5;
 
 /** Official India price in rupees for each plan id, with where the figure comes from. */
 export const INDIA_OFFICIAL_INR: Record<string, { inr: number; basis: string }> = {

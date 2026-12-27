@@ -4,12 +4,19 @@
   "functions": {
     "src/app/api/jobs/cleanup/route.ts": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/jobs/rates/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
     "delete-old-passwords": {
       "schedule": "30 21 * * *",
       "function": "api/jobs/cleanup"
+    },
+    "update-exchange-rates": {
+      "schedule": "20 */6 * * *",
+      "function": "api/jobs/rates"
     }
   }
 }

@@ -12,8 +12,8 @@ describe("money", () => {
   });
 
   it("converts estimates and rounds large amounts to whole units", () => {
-    expect(formatEstimate(1000, "INR", "en-IN")).toBe("₹845");
-    expect(formatEstimate(1000, "GBP", "en-GB")).toBe("£7.90");
+    expect(formatEstimate(1000, "INR", "en-IN", 84.5)).toBe("₹845");
+    expect(formatEstimate(1000, "GBP", "en-GB", 0.79)).toBe("£7.90");
   });
 
   it("produces exact decimal strings for structured data", () => {

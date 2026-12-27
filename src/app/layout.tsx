@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { SettingsProvider } from "@/components/settings-provider";
 import { site } from "@/config/site";
-import { getSettings } from "@/lib/data";
+import { getRates, getSettings } from "@/lib/data";
 import { toPublic } from "@/lib/settings/schema";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -24,11 +24,11 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const settings = await getSettings();
+  const [settings, rates] = await Promise.all([getSettings(), getRates()]);
   return (
     <html lang="en" className={`${fontVariables} antialiased`}>
       <body className="flex min-h-dvh flex-col">
-        <SettingsProvider value={toPublic(settings)}>{children}</SettingsProvider>
+        <SettingsProvider value={toPublic(settings, rates)}>{children}</SettingsProvider>
       </body>
     </html>
   );

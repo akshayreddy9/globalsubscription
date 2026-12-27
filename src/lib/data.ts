@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import type { Policy } from "@/lib/content";
 import { readContent, readPolicies, readRedirects, readSettings, type StoreContent } from "@/lib/db/repo";
+import { readRates, type LiveRates } from "@/lib/rates";
 import type { SiteSettings } from "@/lib/settings/schema";
 import { TAGS } from "@/lib/tags";
 import { readReviews, recentOrderCounts } from "@/lib/db/ops";
@@ -12,6 +13,14 @@ export async function getSettings(): Promise<SiteSettings> {
   cacheLife("max");
   cacheTag(TAGS.settings);
   return readSettings();
+}
+
+/** Today's exchange rates; the scheduled job expires this when it saves new ones. */
+export async function getRates(): Promise<LiveRates> {
+  "use cache";
+  cacheLife("max");
+  cacheTag(TAGS.rates);
+  return readRates();
 }
 
 export async function getContent(): Promise<StoreContent> {

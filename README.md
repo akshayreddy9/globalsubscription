@@ -22,7 +22,7 @@ npm run dev                  # http://localhost:3000
 ## What makes it work for a global audience
 
 - **One catalog for every country.** Each product declares where it works: worldwide, everywhere except a list, or only a list. Visitors pick their country once, and every product shows **Works in India ✓** or **Not available ✕**. A product that doesn't work in the selected country can't be ordered for it.
-- **Prices in 20 currencies.** Orders are priced and charged in USD, and prices are also shown as clearly marked estimates (`≈ ₹3,802`) in the visitor's currency. The country and currency are auto-detected from the device time zone, then the browser language, and the visitor can change them.
+- **Prices in 20 currencies.** Orders are priced and charged in USD, and prices are also shown as clearly marked estimates (`≈ ₹3,802`) in the visitor's currency. Visitors start in USD and can pick another currency. A scheduled job (`/api/jobs/rates`, see `vercel.json`) updates the exchange rates every day; **Store settings → Currency rates** can switch to your own.
 - **Support hours in the visitor's time zone.** The delivery team's hours (set in one time zone) are converted to each visitor's local time, with a live online/offline indicator.
 - **Honest pricing.** Every duration has its own price, with the per-month cost shown. "Save X%" appears only when an official provider price is recorded for comparison.
 - **Trust by design.** Customers keep their own account, and no password is ever requested. There are no fake countdowns, no invented ratings, written refund and warranty terms, and an independence notice on every product.
