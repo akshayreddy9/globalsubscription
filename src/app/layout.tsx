@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { SettingsProvider } from "@/components/settings-provider";
 import { site } from "@/config/site";
 import { getRates, getSettings } from "@/lib/data";
+import { openGraphBase } from "@/lib/seo";
 import { toPublic } from "@/lib/settings/schema";
 import { fontVariables } from "./fonts";
 import "./globals.css";
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: `${s.name} — Premium Subscriptions Worldwide`, template: `%s | ${s.name}` },
     description: s.tagline,
     applicationName: s.name,
-    openGraph: { siteName: s.name, type: "website", locale: "en" },
+    openGraph: openGraphBase(s),
     twitter: { card: "summary_large_image" },
   };
 }

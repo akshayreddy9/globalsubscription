@@ -38,6 +38,7 @@ npm run dev                  # http://localhost:3000
 | `/cart` | Cart and order form → the order is saved with a number (e.g. `SS-7QK3M`), then sent via WhatsApp / Telegram / email |
 | `/track-order` | Live order status from order number + email |
 | `/review?t=…` | Private review link the customer gets after delivery (verified purchases only) |
+| `/guides`, `/guides/{slug}` | Help articles from `src/lib/guides.ts`. Drafts are 404s until `approved: true`; run with `GUIDE_DRAFTS=1` to read them locally |
 | `/request` | Ask for a service you don't sell yet |
 | `/contact` | Contact form |
 | `/help`, `/reviews`, `/policies/{slug}` | Help centre, approved customer reviews, policy drafts |

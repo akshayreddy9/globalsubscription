@@ -2,8 +2,9 @@ import Link from "next/link";
 import { listCategories } from "@/lib/catalog";
 import { channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib/contact";
 import { getSettings, listPolicies } from "@/lib/data";
+import { publicGuides } from "@/lib/guides";
 import { paths } from "@/lib/seo";
-import { CartButton } from "./cart";
+import { CartButton } from "./cart-button";
 import { HelpMenu } from "./help-menu";
 import { CurrencyPicker } from "./prefs";
 import { Icon, Logo } from "./ui";
@@ -137,6 +138,7 @@ export async function SiteFooter() {
           <Link href={paths.account()}>My account</Link>
           <Link href={paths.track()}>Track your order</Link>
           <Link href={paths.help()}>Help centre</Link>
+          {publicGuides().length > 0 && <Link href={paths.guides()}>Guides</Link>}
           <Link href={`${paths.help()}#safe`}>Is this safe?</Link>
           <Link href={paths.contact()}>Contact us</Link>
           <Link href={paths.reviews()}>Customer reviews</Link>

@@ -55,6 +55,8 @@ export async function Listing({ all, base, state, category }: { all: Product[]; 
 
   return (
     <>
+      {/* Keeps the heading order right for search engines and screen readers: h1, h2, then a card's h3. */}
+      <h2 className="sr-only">Choose a subscription</h2>
       <div className="flex flex-col gap-3 py-6">
         {/* One swipeable row on phones; wraps on wider screens. */}
         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Browse by type">

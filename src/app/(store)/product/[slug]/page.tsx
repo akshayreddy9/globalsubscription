@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { PlanPicker } from "@/components/cart";
+import { GuideLinks } from "@/components/guides";
+import { PlanPicker } from "@/components/plan-picker";
 import { AvailabilityList, Price } from "@/components/prefs";
 import { ProductGrid } from "@/components/product-card";
 import { Breadcrumbs, BulkNote, FaqList, GuaranteeBadges, Icon, JsonLd, ProductArt, type IconName } from "@/components/ui";
@@ -10,7 +11,8 @@ import { SETUP_FAQS } from "@/lib/catalog/account-setup";
 import { deliveryLabels, getCategory, getProduct, getProductsBySlugs, listProducts, perMonthCents, savingPercent, type Product } from "@/lib/catalog";
 import { RatingSummary, ReviewList } from "@/components/reviews";
 import { getRecentOrderCounts, getSettings, listApprovedReviews, summarise } from "@/lib/data";
-import { breadcrumbLd, faqLd, paths, productDescription, productLd, productTitle } from "@/lib/seo";
+import { guidesForProduct } from "@/lib/guides";
+import { breadcrumbLd, faqLd, openGraphBase, paths, productDescription, productLd, productTitle } from "@/lib/seo";
 
 export async function generateStaticParams() {
   return (await listProducts()).map((p) => ({ slug: p.slug }));
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
     title,
     description,
     alternates: { canonical: paths.product(product.slug) },
-    openGraph: { title, description, url: paths.product(product.slug) },
+    openGraph: { ...openGraphBase(settings), title, description, url: paths.product(product.slug) },
   };
 }
 
@@ -43,6 +45,7 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
   // Shown only once it's a meaningful, real number.
   const recentOrders = orderCounts[product.slug] ?? 0;
   const delivery = deliveryLabels[product.delivery.method];
+  const guides = guidesForProduct(product.slug);
   const crumbs = [
     { name: "Home", path: "/" },
     { name: category.name, path: paths.category(category.slug) },
@@ -180,6 +183,12 @@ export default async function ProductPage({ params }: PageProps<"/product/[slug]
           {[...product.faqs, ...SETUP_FAQS, ...category.faqs].length > 0 && (
             <Section title="Questions">
               <FaqList faqs={[...product.faqs, ...SETUP_FAQS, ...category.faqs]} />
+            </Section>
+          )}
+
+          {guides.length > 0 && (
+            <Section title="Helpful guides">
+              <GuideLinks guides={guides} heading="h3" />
             </Section>
           )}
 
