@@ -136,7 +136,8 @@ export function CurrencyPicker() {
   };
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
+    // On phones the list hangs from the header itself, so it always fits the screen.
+    <div ref={rootRef} className="shrink-0 sm:relative">
       <button
         ref={buttonRef}
         type="button"
@@ -153,14 +154,14 @@ export function CurrencyPicker() {
         }}
         className={`flex h-10 items-center gap-1.5 rounded-full border bg-panel pr-2.5 pl-3 text-xs font-semibold transition hover:border-edge-2 hover:text-fg ${open ? "border-lime text-fg" : "border-edge text-fg-2"}`}
       >
-        <Icon name="globe" className="size-4 text-lime" />
+        <Icon name="globe" className="size-4 text-lime max-sm:hidden" />
         <span className="font-mono">{currency}</span>
         <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className={`size-3.5 text-fg-3 transition-transform ${open ? "rotate-180" : ""}`}>
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
       {open && (
-        <div className="absolute top-full right-0 z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge-2 bg-panel shadow-2xl shadow-black/60">
+        <div className="absolute top-14 right-4 z-50 mt-2 sm:top-full sm:right-0 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge-2 bg-panel shadow-2xl shadow-black/60">
           <p className="border-b border-edge px-4 py-3 text-xs text-fg-3">Show prices in · checkout is in USD</p>
           <ul
             ref={listRef}

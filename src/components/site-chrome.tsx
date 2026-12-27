@@ -4,8 +4,8 @@ import { channelHref, channelIcons, channelLabels, enabledChannels } from "@/lib
 import { getSettings, listPolicies } from "@/lib/data";
 import { paths } from "@/lib/seo";
 import { CartButton } from "./cart";
-import { PhoneMenu } from "./phone-menu";
-import { CurrencyPicker, SupportStatus } from "./prefs";
+import { HelpMenu } from "./help-menu";
+import { CurrencyPicker } from "./prefs";
 import { Icon, Logo } from "./ui";
 
 import { SearchForm } from "./instant-search";
@@ -29,26 +29,6 @@ export async function SiteHeader() {
           )}
         </div>
       )}
-      <div className="border-b border-edge bg-night text-xs text-fg-2">
-        <div className="container-x flex h-9 items-center justify-between gap-4">
-          <SupportStatus />
-          <nav aria-label="Help" className="hidden items-center gap-5 sm:flex">
-            <Link href={paths.track()} className="hover:text-fg">
-              Track order
-            </Link>
-            <Link href={paths.help()} className="hover:text-fg">
-              Help
-            </Link>
-            <Link href={paths.contact()} className="hover:text-fg">
-              Contact
-            </Link>
-            <Link href={paths.account()} className="hover:text-fg">
-              Account
-            </Link>
-          </nav>
-          <PhoneMenu />
-        </div>
-      </div>
       <header className="sticky top-0 z-40 border-b border-edge bg-night/85 backdrop-blur-xl">
         <div className="container-x flex h-16 items-center gap-2 sm:gap-6">
           <Link href={paths.home()} className="min-w-0 shrink" aria-label={`${settings.name} home`}>
@@ -60,30 +40,50 @@ export async function SiteHeader() {
             </div>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Link href={paths.shop()} aria-label="Search subscriptions" className="grid size-10 place-items-center rounded-full border border-edge bg-panel md:hidden">
+            <Link href={paths.shop()} aria-label="Search subscriptions" className="hidden size-10 place-items-center rounded-full border border-edge bg-panel sm:grid md:hidden">
               <Icon name="search" className="size-4" />
             </Link>
             <CurrencyPicker />
             <CartButton />
+            <HelpMenu />
           </div>
         </div>
-        <nav aria-label="Categories" className="border-t border-edge/60">
-          <ul className="container-x flex gap-1 overflow-x-auto py-2 text-sm [scrollbar-width:none]">
-            <li className="shrink-0">
-              <Link href={paths.shop()} className="block rounded-full px-3.5 py-1.5 font-semibold text-fg hover:bg-panel-2">
-                All subscriptions
+        <div className="border-t border-edge/60">
+          <div className="container-x flex items-center justify-between gap-6">
+            <nav aria-label="Categories" className="min-w-0 max-sm:-mx-4">
+              <ul className="flex gap-1 overflow-x-auto py-2 text-sm [scrollbar-width:none] max-sm:px-4">
+                <li className="shrink-0">
+                  <Link href={paths.shop()} className="block rounded-full px-3.5 py-1.5 font-semibold text-fg hover:bg-panel-2">
+                    All subscriptions
+                  </Link>
+                </li>
+                {categories.map((c) => (
+                  <li key={c.slug} className="shrink-0">
+                    <Link href={paths.category(c.slug)} className="flex items-center gap-2 rounded-full px-3.5 py-1.5 font-medium text-fg-2 hover:bg-panel-2 hover:text-fg">
+                      <span aria-hidden className="size-1.5 rounded-full" style={{ background: c.hue }} />
+                      {c.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            {/* Narrower screens have these in the menu button above. */}
+            <nav aria-label="Help" className="hidden shrink-0 items-center gap-5 text-xs text-fg-2 xl:flex">
+              <Link href={paths.track()} className="hover:text-fg">
+                Track order
               </Link>
-            </li>
-            {categories.map((c) => (
-              <li key={c.slug} className="shrink-0">
-                <Link href={paths.category(c.slug)} className="flex items-center gap-2 rounded-full px-3.5 py-1.5 font-medium text-fg-2 hover:bg-panel-2 hover:text-fg">
-                  <span aria-hidden className="size-1.5 rounded-full" style={{ background: c.hue }} />
-                  {c.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+              <Link href={paths.help()} className="hover:text-fg">
+                Help
+              </Link>
+              <Link href={paths.contact()} className="hover:text-fg">
+                Contact
+              </Link>
+              <Link href={paths.account()} className="hover:text-fg">
+                Account
+              </Link>
+            </nav>
+          </div>
+        </div>
       </header>
     </>
   );
